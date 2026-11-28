@@ -5,7 +5,7 @@ import '../../constants/config/app_breakpoints.dart';
 import '../../constants/theme/app_colors.dart';
 import '../../constants/theme/app_typography.dart';
 import '../../models/auth/user_model.dart';
-import '../common/app_button.dart';
+import '../common/user_account_menu.dart';
 
 class WebNavbar extends StatelessWidget {
   final VoidCallback onGetStarted;
@@ -43,231 +43,409 @@ class WebNavbar extends StatelessWidget {
   Widget build(BuildContext context) {
     return RepaintBoundary(
       child: LayoutBuilder(
-      builder: (context, constraints) {
-        final isDesktop = AppBreakpoints.isDesktop(constraints.maxWidth);
+        builder: (context, constraints) {
+          final isDesktop = AppBreakpoints.isDesktop(constraints.maxWidth);
+          final linkColor = isLight
+              ? const Color(0xFF737373)
+              : SariwaColors.textSecondaryLight;
 
-        final linkColor = isLight
-            ? SariwaColors.textSecondaryDark
-            : SariwaColors.textSecondaryLight;
-
-        return SelectionContainer.disabled(
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                isDesktop ? 24.0 : 8.0,
-                12.0,
-                isDesktop ? 24.0 : 8.0,
-                6.0,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1140.0),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(36),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF0F172A)
-                              .withValues(alpha: isScrolled ? 0.06 : 0.03),
-                          blurRadius: isScrolled ? 22 : 16,
-                          offset: const Offset(0, 4),
-                          spreadRadius: -2,
-                        ),
-                        BoxShadow(
-                          color: const Color(0xFF0F172A)
-                              .withValues(alpha: isScrolled ? 0.035 : 0.02),
-                          blurRadius: isScrolled ? 36 : 28,
-                          offset: const Offset(0, 10),
-                          spreadRadius: -4,
-                        ),
-                        BoxShadow(
-                          color: const Color(0xFF14B8A6)
-                              .withValues(alpha: isScrolled ? 0.05 : 0.025),
-                          blurRadius: isScrolled ? 28 : 20,
-                          offset: const Offset(0, 6),
-                          spreadRadius: -4,
-                        ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(36),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
-                          curve: Curves.easeOutCubic,
-                          height: 58,
+          return SelectionContainer.disabled(
+            child: ClipRect(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(
+                  sigmaX: isScrolled ? 12 : 0,
+                  sigmaY: isScrolled ? 12 : 0,
+                ),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: isScrolled
+                        ? (isLight
+                            ? const Color(0xCCF5F5F7)
+                            : SariwaColors.bgAbyssDark.withValues(alpha: 0.85))
+                        : Colors.transparent,
+                  ),
+                  child: SafeArea(
+                    bottom: false,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1180.0),
+                        child: Container(
+                          height: 72,
                           padding: EdgeInsets.symmetric(
-                            horizontal: isDesktop ? 22.0 : 10.0,
+                            horizontal: isDesktop ? 24.0 : 16.0,
                           ),
-                          decoration: BoxDecoration(
-                            color: isLight
-                                ? Colors.white.withValues(alpha: isScrolled ? 0.75 : 0.62)
-                                : SariwaColors.bgAbyssDark
-                                    .withValues(alpha: isScrolled ? 0.80 : 0.60),
-                            borderRadius: BorderRadius.circular(36),
-                            border: Border.all(
-                              color: isLight
-                                  ? Colors.white.withValues(alpha: 0.85)
-                                  : Colors.white.withValues(alpha: 0.16),
-                              width: 1.2,
-                            ),
-                          ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            // Left: Brand Logo mark alongside Outlined Text Logo
-                            MouseRegion(
-                              cursor: SystemMouseCursors.click,
-                              hitTestBehavior: HitTestBehavior.opaque,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: onHome,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    Image.asset(
-                                      'assets/images/SariwaBa logo.png',
-                                      height: isDesktop ? 34 : 26,
-                                      fit: BoxFit.contain,
-                                    ),
-                                    SizedBox(width: isDesktop ? 10 : 8),
-                                    Image.asset(
-                                      'assets/images/SariwaBa Text Only - Original Black.png',
-                                      color: isLight ? null : Colors.white,
-                                      height: isDesktop ? 22 : 17,
-                                      fit: BoxFit.contain,
-                                      errorBuilder: (context, error, stackTrace) {
-                                        return Text(
-                                          'SariwaBa',
-                                          style: AppTypography.brandLogo.copyWith(
-                                            color: isLight
-                                                ? const Color(0xFF0A2229)
-                                                : Colors.white,
-                                            fontSize: isDesktop ? 20 : 16,
-                                            letterSpacing: -0.25,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              // Left: Brand Logo mark + Wordmark
+                              Semantics(
+                                button: true,
+                                label: 'SariwaBa Home',
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    onTap: onHome,
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 4,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Image.asset(
+                                            'assets/images/SariwaBa logo.png',
+                                            height: isDesktop ? 32 : 26,
+                                            fit: BoxFit.contain,
+                                            semanticLabel: 'SariwaBa logo',
                                           ),
-                                        );
-                                      },
+                                          const SizedBox(width: 8),
+                                          Image.asset(
+                                            'assets/images/SariwaBa Text Only - Original Black.png',
+                                            color: isLight
+                                                ? null
+                                                : Colors.white,
+                                            height: isDesktop ? 20 : 16,
+                                            fit: BoxFit.contain,
+                                            semanticLabel: 'SariwaBa',
+                                            errorBuilder: (_, _, _) {
+                                              return Text(
+                                                'SariwaBa',
+                                                style: AppTypography.brandLogo
+                                                    .copyWith(
+                                                      color: isLight
+                                                          ? SariwaColors
+                                                                .textPrimaryDark
+                                                          : Colors.white,
+                                                      fontSize: isDesktop
+                                                          ? 20
+                                                          : 16,
+                                                      letterSpacing: -0.25,
+                                                    ),
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ],
+                                  ),
                                 ),
                               ),
-                            ),
 
-                            // Center: Nav Links for Desktop (Home, Features, How it Works, Downloads, Dashboard)
-                            if (isDesktop)
+                              // Center: Desktop Nav Links
+                              if (isDesktop)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _buildNavItem(
+                                      'Home',
+                                      isActive: activeTab == 'Home',
+                                      linkColor: linkColor,
+                                      onTap: onHome,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    _buildNavItem(
+                                      'Features',
+                                      isActive: activeTab == 'Features',
+                                      linkColor: linkColor,
+                                      onTap: onFeatures,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    _buildNavItem(
+                                      'How it Works',
+                                      isActive: activeTab == 'How it Works',
+                                      linkColor: linkColor,
+                                      onTap: onHowItWorks,
+                                    ),
+                                    if (onFaq != null) ...[
+                                      const SizedBox(width: 4),
+                                      _buildNavItem(
+                                        'FAQ',
+                                        isActive: activeTab == 'FAQ',
+                                        linkColor: linkColor,
+                                        onTap: onFaq,
+                                      ),
+                                    ],
+                                    const SizedBox(width: 4),
+                                    _buildNavItem(
+                                      'Downloads',
+                                      isActive: activeTab == 'Downloads',
+                                      linkColor: linkColor,
+                                      onTap: onDownloads ?? onGetStarted,
+                                    ),
+                                    if (user != null) ...[
+                                      const SizedBox(width: 4),
+                                      _buildNavItem(
+                                        'Dashboard',
+                                        isActive: activeTab == 'Dashboard',
+                                        linkColor: linkColor,
+                                        onTap: onDashboard,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+
+                              // Right: User Profile / Auth Actions + Mobile Section Menu
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  _buildNavItem(
-                                    'Home',
-                                    isActive: activeTab == 'Home',
-                                    linkColor: linkColor,
-                                    onTap: onHome,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  _buildNavItem(
-                                    'Features',
-                                    isActive: activeTab == 'Features',
-                                    linkColor: linkColor,
-                                    onTap: onFeatures,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  _buildNavItem(
-                                    'How it Works',
-                                    isActive: activeTab == 'How it Works',
-                                    linkColor: linkColor,
-                                    onTap: onHowItWorks,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  _buildNavItem(
-                                    'FAQ',
-                                    isActive: activeTab == 'FAQ',
-                                    linkColor: linkColor,
-                                    onTap: onFaq,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  _buildNavItem(
-                                    'Downloads',
-                                    isActive: activeTab == 'Downloads',
-                                    linkColor: linkColor,
-                                    onTap: onDownloads ?? onGetStarted,
-                                  ),
-                                  if (user != null) ...[
-                                    const SizedBox(width: 8),
-                                    _buildNavItem(
-                                      'Dashboard',
-                                      isActive: activeTab == 'Dashboard',
-                                      linkColor: linkColor,
-                                      onTap: onDashboard,
+                                  if (user != null)
+                                    _buildUserMenu(context, isDesktop)
+                                  else if (isDesktop) ...[
+                                    OutlinedButton(
+                                      onPressed: onLogIn,
+                                      style: OutlinedButton.styleFrom(
+                                        backgroundColor: Colors.white,
+                                        foregroundColor:
+                                            const Color(0xFF111111),
+                                        side: const BorderSide(
+                                          color: Color(0x1A171717),
+                                        ),
+                                        elevation: 0,
+                                        minimumSize: const Size(0, 38),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 18,
+                                        ),
+                                        shape: const StadiumBorder(),
+                                        textStyle: const TextStyle(
+                                          fontFamily: AppTypography.fontFamily,
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w500,
+                                          letterSpacing: -0.1,
+                                        ),
+                                      ),
+                                      child: const Text('Log in'),
                                     ),
+                                    const SizedBox(width: 8),
+                                    FilledButton(
+                                      onPressed: onDownloads ?? onGetStarted,
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor:
+                                            const Color(0xFF111111),
+                                        foregroundColor: Colors.white,
+                                        elevation: 0,
+                                        minimumSize: const Size(0, 38),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 18,
+                                        ),
+                                        shape: const StadiumBorder(),
+                                        textStyle: const TextStyle(
+                                          fontFamily: AppTypography.fontFamily,
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w500,
+                                          letterSpacing: -0.1,
+                                        ),
+                                      ),
+                                      child: const Text('Download App'),
+                                    ),
+                                  ],
+                                  if (!isDesktop) ...[
+                                    const SizedBox(width: 4),
+                                    _buildMobileMenuTrigger(context),
                                   ],
                                 ],
                               ),
-
-                            // Right: User Profile (when authenticated) or Log In + CTA
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (user != null)
-                                  _buildUserMenu(context, isDesktop)
-                                else ...[
-                                  MouseRegion(
-                                    cursor: SystemMouseCursors.click,
-                                    child: TextButton(
-                                      onPressed: onLogIn,
-                                      style: TextButton.styleFrom(
-                                        enabledMouseCursor:
-                                            SystemMouseCursors.click,
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: isDesktop ? 10 : 6,
-                                          vertical: 6,
-                                        ),
-                                        minimumSize: Size.zero,
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                        foregroundColor: isLight
-                                            ? SariwaColors.brandPrimary
-                                            : SariwaColors.brandLight,
-                                      ),
-                                      child: Text(
-                                        'Log in',
-                                        style: AppTypography.navLink.copyWith(
-                                          color: isLight
-                                              ? SariwaColors.textPrimaryDark
-                                              : SariwaColors.textPrimaryLight,
-                                          fontWeight: FontWeight.w400,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  SizedBox(width: isDesktop ? 10 : 6),
-                                  AppButton.primary(
-                                    label: 'Download App',
-                                    height: 36,
-                                    width: isDesktop ? 138 : 90,
-                                    borderRadius: 18,
-                                    onPressed: onDownloads ?? onGetStarted,
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// Clean menu button opening a slide-down mobile nav drawer on `< md`.
+  Widget _buildMobileMenuTrigger(BuildContext context) {
+    return IconButton(
+      tooltip: 'Open navigation menu',
+      onPressed: () => _openMobileNavDrawer(context),
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF111111),
+        side: const BorderSide(color: Color(0x14171717)),
+        shape: const CircleBorder(),
+        minimumSize: const Size(40, 40),
+      ),
+      icon: const Icon(CupertinoIcons.bars, size: 18),
+    );
+  }
+
+  void _openMobileNavDrawer(BuildContext context) {
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close navigation menu',
+      barrierColor: Colors.black.withValues(alpha: 0.28),
+      transitionDuration: const Duration(milliseconds: 240),
+      pageBuilder: (dialogContext, _, _) {
+        void runAndClose(VoidCallback? action) {
+          Navigator.of(dialogContext).pop();
+          action?.call();
+        }
+
+        Widget navRow(String label, VoidCallback? action) {
+          final isCurrent = activeTab == label;
+          return InkWell(
+            onTap: () => runAndClose(action),
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: 15,
+                      fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w400,
+                      color: isCurrent
+                          ? const Color(0xFF111111)
+                          : const Color(0xFF525252),
+                    ),
+                  ),
+                  if (isCurrent)
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                        color: SariwaColors.brandPrimary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return Align(
+          alignment: Alignment.topCenter,
+          child: Material(
+            color: Colors.white,
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(24),
+            ),
+            elevation: 12,
+            shadowColor: const Color(0x22000000),
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Image.asset(
+                              'assets/images/SariwaBa logo.png',
+                              height: 26,
+                              fit: BoxFit.contain,
+                            ),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'SariwaBa',
+                              style: TextStyle(
+                                fontFamily: AppTypography.fontFamily,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.25,
+                                color: Color(0xFF111111),
+                              ),
+                            ),
+                          ],
+                        ),
+                        IconButton(
+                          tooltip: 'Close menu',
+                          onPressed: () => Navigator.of(dialogContext).pop(),
+                          icon: const Icon(
+                            CupertinoIcons.xmark,
+                            size: 18,
+                            color: Color(0xFF111111),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    const Divider(height: 1, color: Color(0x12171717)),
+                    const SizedBox(height: 8),
+                    navRow('Home', onHome),
+                    navRow('Features', onFeatures),
+                    navRow('How it Works', onHowItWorks),
+                    if (onFaq != null) navRow('FAQ', onFaq),
+                    navRow('Downloads', onDownloads ?? onGetStarted),
+                    if (user != null) navRow('Dashboard', onDashboard),
+                    const SizedBox(height: 16),
+                    if (user == null)
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => runAndClose(onLogIn),
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: const Color(0xFF111111),
+                                side: const BorderSide(
+                                  color: Color(0x1A171717),
+                                ),
+                                minimumSize: const Size(0, 44),
+                                shape: const StadiumBorder(),
+                              ),
+                              child: const Text('Log in'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: () =>
+                                  runAndClose(onDownloads ?? onGetStarted),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF111111),
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(0, 44),
+                                shape: const StadiumBorder(),
+                              ),
+                              child: const Text('Download App'),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
                 ),
               ),
             ),
           ),
         );
       },
-    ),
+      transitionBuilder: (context, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, -1),
+            end: Offset.zero,
+          ).animate(curved),
+          child: FadeTransition(opacity: curved, child: child),
+        );
+      },
     );
   }
 
@@ -289,238 +467,36 @@ class WebNavbar extends StatelessWidget {
   Widget _buildUserMenu(BuildContext context, bool isDesktop) {
     final currentUser = user!;
 
-    return PopupMenuButton<String>(
-      tooltip: 'Account details',
-      offset: const Offset(0, 48),
-      color: Colors.white,
-      surfaceTintColor: Colors.transparent,
-      elevation: 6,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: SariwaColors.borderLightTeal, width: 1),
-      ),
-      onSelected: (value) {
-        if (value == 'dashboard' && onDashboard != null) {
-          onDashboard!();
-        } else if (value == 'home' && onHome != null) {
-          onHome!();
-        } else if (value == 'logout' && onSignOut != null) {
-          onSignOut!();
-        }
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem<String>(
-          enabled: false,
-          child: Row(
-            children: [
-              _buildAvatar(size: 36),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      currentUser.displayName,
-                      style: const TextStyle(
-                        letterSpacing: -0.25,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w400,
-                        color: SariwaColors.textPrimaryDark,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      currentUser.email,
-                      style: const TextStyle(
-                        letterSpacing: -0.25,
-                        fontSize: 11.5,
-                        color: SariwaColors.textSecondaryDark,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+    return UserAccountMenu(
+      user: currentUser,
+      showLabel: isDesktop,
+      primaryItems: [
+        if (currentUser.isAdmin)
+          UserAccountMenuItem(
+            key: const Key('navbar_menu_admin_console'),
+            icon: CupertinoIcons.shield,
+            label: 'Admin Console',
+            onTap: () => onDashboard?.call(),
           ),
+        UserAccountMenuItem(
+          key: const Key('navbar_menu_dashboard'),
+          icon: CupertinoIcons.square_grid_2x2,
+          label: 'Dashboard',
+          onTap: () => onDashboard?.call(),
         ),
-        const PopupMenuDivider(),
-        if (currentUser.isAdmin) ...[
-          const PopupMenuItem<String>(
-            value: 'dashboard',
-            child: Row(
-              children: [
-                Icon(CupertinoIcons.shield_fill,
-                    size: 18, color: Color(0xFF0D9488)),
-                SizedBox(width: 10),
-                Text(
-                  'Admin Console',
-                  style: TextStyle(
-                    letterSpacing: -0.25,
-                    color: Color(0xFF0D9488),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-        const PopupMenuItem<String>(
-          value: 'dashboard',
-          child: Row(
-            children: [
-              Icon(Icons.dashboard_outlined,
-                  size: 18, color: SariwaColors.brandPrimary),
-              SizedBox(width: 10),
-              Text(
-                'Dashboard',
-                style: TextStyle(
-                  letterSpacing: -0.25,
-                  color: SariwaColors.textPrimaryDark,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const PopupMenuItem<String>(
-          value: 'home',
-          child: Row(
-            children: [
-              Icon(Icons.home_outlined,
-                  size: 18, color: SariwaColors.textSecondaryDark),
-              SizedBox(width: 10),
-              Text(
-                'Home Page',
-                style: TextStyle(
-                  letterSpacing: -0.25,
-                  color: SariwaColors.textPrimaryDark,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(),
-        const PopupMenuItem<String>(
-          value: 'logout',
-          child: Row(
-            children: [
-              Icon(Icons.logout_rounded,
-                  size: 18, color: SariwaColors.statusSpoiled),
-              SizedBox(width: 10),
-              Text(
-                'Sign out',
-                style: TextStyle(
-                  letterSpacing: -0.25,
-                  color: SariwaColors.statusSpoiled,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
+        UserAccountMenuItem(
+          key: const Key('navbar_menu_home'),
+          icon: CupertinoIcons.house,
+          label: 'Home Page',
+          onTap: () => onHome?.call(),
         ),
       ],
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: isLight
-                ? SariwaColors.bgDashboardSubtle
-                : SariwaColors.surfaceGlass,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: isLight
-                  ? SariwaColors.borderLightTeal
-                  : SariwaColors.borderGlass,
-              width: 1,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildAvatar(size: 32),
-              if (isDesktop) ...[
-                const SizedBox(width: 8),
-                Text(
-                  currentUser.displayName.split(' ').first,
-                  style: TextStyle(
-                    letterSpacing: -0.25,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w400,
-                    color: isLight
-                        ? SariwaColors.textPrimaryDark
-                        : SariwaColors.textPrimaryLight,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 16,
-                  color: isLight
-                      ? SariwaColors.textSecondaryDark
-                      : SariwaColors.textSecondaryLight,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAvatar({required double size}) {
-    final pictureUrl = user?.profilePicture;
-    final initial = (user?.displayName.isNotEmpty ?? false)
-        ? user!.displayName[0].toUpperCase()
-        : 'U';
-
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: SariwaColors.brandPrimary, width: 1.5),
-      ),
-      child: ClipOval(
-        child: pictureUrl != null && pictureUrl.isNotEmpty
-            ? Image.network(
-                pictureUrl,
-                webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-                width: size,
-                height: size,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return _buildAvatarFallback(size, initial);
-                },
-              )
-            : _buildAvatarFallback(size, initial),
-      ),
-    );
-  }
-
-  Widget _buildAvatarFallback(double size, String initial) {
-    return Container(
-      width: size,
-      height: size,
-      color: SariwaColors.brandPrimary,
-      child: Center(
-        child: Text(
-          initial,
-          style: TextStyle(
-            letterSpacing: -0.25,
-            color: Colors.white,
-            fontSize: size * 0.45,
-            fontWeight: FontWeight.w400,
-          ),
-        ),
+      signOutItem: UserAccountMenuItem(
+        key: const Key('navbar_menu_sign_out'),
+        icon: CupertinoIcons.square_arrow_right,
+        label: 'Sign out',
+        isDestructive: true,
+        onTap: () => onSignOut?.call(),
       ),
     );
   }
@@ -550,51 +526,49 @@ class _NavLinkItemState extends State<_NavLinkItem> {
 
   @override
   Widget build(BuildContext context) {
-    final activeColor =
-        widget.isLight ? SariwaColors.brandPrimary : SariwaColors.brandLight;
-
-    final hoverColor =
-        widget.isLight ? SariwaColors.brandPrimary : Colors.white;
-
+    final activeColor = widget.isLight ? const Color(0xFF111111) : Colors.white;
+    final hoverColor = widget.isLight ? const Color(0xFF111111) : Colors.white;
     final effectiveTextColor = widget.isActive
         ? activeColor
         : (_isHovered ? hoverColor : widget.linkColor);
 
-    final pillBgColor = _isHovered
-        ? (widget.isLight
-            ? SariwaColors.brandPrimary.withValues(alpha: 0.08)
-            : Colors.white.withValues(alpha: 0.08))
-        : (widget.isActive
-            ? (widget.isLight
-                ? SariwaColors.brandPrimary.withValues(alpha: 0.06)
-                : SariwaColors.brandLight.withValues(alpha: 0.10))
-            : Colors.transparent);
-
     return SelectionContainer.disabled(
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        hitTestBehavior: HitTestBehavior.opaque,
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 7.0),
-            decoration: BoxDecoration(
-              color: pillBgColor,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: Text(
-                widget.label,
-                style: (widget.isActive
-                        ? AppTypography.navLinkActive
-                        : AppTypography.navLink)
-                    .copyWith(color: effectiveTextColor),
+      child: Semantics(
+        button: true,
+        selected: widget.isActive,
+        label: widget.label,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _isHovered = true),
+          onExit: (_) => setState(() => _isHovered = false),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: widget.onTap,
+              borderRadius: BorderRadius.circular(8),
+              hoverColor: widget.isLight
+                  ? Colors.black.withValues(alpha: 0.04)
+                  : Colors.white.withValues(alpha: 0.08),
+              splashColor: widget.isLight
+                  ? Colors.black.withValues(alpha: 0.06)
+                  : Colors.white.withValues(alpha: 0.12),
+              highlightColor: Colors.transparent,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Text(
+                  widget.label,
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: 14,
+                    fontWeight:
+                        widget.isActive ? FontWeight.w500 : FontWeight.w400,
+                    letterSpacing: -0.1,
+                    color: effectiveTextColor,
+                  ),
+                ),
               ),
             ),
           ),

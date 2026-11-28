@@ -1,12 +1,13 @@
 import 'dart:ui' as ui;
-import 'package:cupertino_ui/cupertino_ui.dart';
-import '../../models/classification/classification_result.dart';
+
+import 'package:material_ui/material_ui.dart';
+
 import '../../constants/theme/app_colors.dart';
 import '../../constants/theme/app_typography.dart';
-import '../common/staggered_reveal.dart';
-import 'frosted_glass_card.dart';
+import '../../models/classification/classification_result.dart';
 
-/// KPI Metrics strip showing Total Scans, Sariwa (Fresh), Not Fresh Alerts, and Average Confidence.
+/// Four crisp white mini-KPI cards (`grid-cols-2 lg:grid-cols-4 gap-4`)
+/// showing Total, Fresh, Not Fresh, and Avg. Conf with bold Geist numbers.
 class KpiMetricsRow extends StatelessWidget {
   final List<ClassificationResult> history;
 
@@ -14,6 +15,10 @@ class KpiMetricsRow extends StatelessWidget {
     super.key,
     required this.history,
   });
+
+  static const Color _inkPrimary = Color(0xFF111111);
+  static const Color _inkMuted = Color(0xFF737373);
+  static const Color _border = Color(0x14171717);
 
   @override
   Widget build(BuildContext context) {
@@ -24,117 +29,104 @@ class KpiMetricsRow extends StatelessWidget {
         ? (history.fold(0.0, (acc, s) => acc + s.confidence) / total) * 100
         : 0.0;
 
+    final cards = [
+      _buildMiniKpiCard(
+        label: 'Total',
+        value: total.toString(),
+        dotColor: const Color(0xFF737373),
+      ),
+      _buildMiniKpiCard(
+        label: 'Fresh',
+        value: freshCount.toString(),
+        dotColor: SariwaColors.brandPrimary,
+      ),
+      _buildMiniKpiCard(
+        label: 'Not Fresh',
+        value: notFreshCount.toString(),
+        dotColor: SariwaColors.statusSpoiled,
+      ),
+      _buildMiniKpiCard(
+        label: 'Avg. Conf',
+        value: total > 0 ? '${avgConfidence.toStringAsFixed(0)}%' : '—',
+        dotColor: const Color(0xFF737373),
+      ),
+    ];
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isDesktop = constraints.maxWidth >= 700;
+        final isWide = constraints.maxWidth >= 680;
+        const gap = 16.0;
 
-        final cards = [
-          _buildMetricBox(
-            title: 'Total Scans',
-            value: total.toString(),
-            subtitle: 'Saved inspections',
-            icon: CupertinoIcons.chart_bar_square,
-            iconColor: SariwaColors.brandPrimary,
-            iconBg: SariwaColors.brandPrimary.withValues(alpha: 0.10),
-          ),
-          _buildMetricBox(
-            title: 'Sariwa (Fresh)',
-            value: freshCount.toString(),
-            subtitle: total > 0
-                ? '${((freshCount / total) * 100).toStringAsFixed(0)}% of total scans'
-                : 'Fresh Tilapia count',
-            icon: CupertinoIcons.checkmark_seal,
-            iconColor: SariwaColors.statusFresh,
-            iconBg: SariwaColors.statusFresh.withValues(alpha: 0.10),
-          ),
-          _buildMetricBox(
-            title: 'Not Fresh Alerts',
-            value: notFreshCount.toString(),
-            subtitle: 'Needs attention',
-            icon: CupertinoIcons.exclamationmark_triangle,
-            iconColor: SariwaColors.notFreshPrimary,
-            iconBg: SariwaColors.notFreshIconBg,
-          ),
-          _buildMetricBox(
-            title: 'Avg. Confidence',
-            value: total > 0 ? '${avgConfidence.toStringAsFixed(1)}%' : '—',
-            subtitle: 'Average across scans',
-            icon: CupertinoIcons.speedometer,
-            iconColor: SariwaColors.statusInfo,
-            iconBg: SariwaColors.statusInfo.withValues(alpha: 0.10),
-          ),
-        ];
-
-        if (isDesktop) {
+        if (isWide) {
           return Row(
-            children: List.generate(
-              cards.length,
-              (i) => Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    left: i == 0 ? 0 : 6,
-                    right: i == cards.length - 1 ? 0 : 6,
-                  ),
-                  child: StaggeredReveal(staggerIndex: i + 1, child: cards[i]),
-                ),
-              ),
-            ),
-          );
-        } else {
-          return Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: List.generate(
-              cards.length,
-              (i) => SizedBox(
-                width: (constraints.maxWidth - 12) / 2,
-                child: StaggeredReveal(staggerIndex: i + 1, child: cards[i]),
-              ),
-            ),
+            children: [
+              for (var i = 0; i < cards.length; i++) ...[
+                Expanded(child: cards[i]),
+                if (i < cards.length - 1) const SizedBox(width: gap),
+              ],
+            ],
           );
         }
+
+        return Column(
+          children: [
+            Row(
+              children: [
+                Expanded(child: cards[0]),
+                const SizedBox(width: gap),
+                Expanded(child: cards[1]),
+              ],
+            ),
+            const SizedBox(height: gap),
+            Row(
+              children: [
+                Expanded(child: cards[2]),
+                const SizedBox(width: gap),
+                Expanded(child: cards[3]),
+              ],
+            ),
+          ],
+        );
       },
     );
   }
 
-  Widget _buildMetricBox({
-    required String title,
+  Widget _buildMiniKpiCard({
+    required String label,
     required String value,
-    required String subtitle,
-    required IconData icon,
-    required Color iconColor,
-    required Color iconBg,
+    required Color dotColor,
   }) {
-    return FrostedGlassCard(
-      padding: const EdgeInsets.all(16),
-      borderRadius: 20,
-      blurSigma: 18,
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _border),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500, // Medium
-                    letterSpacing: AppTypography.defaultLetterSpacing,
-                    color: SariwaColors.textSecondaryDark,
-                  ),
-                  overflow: TextOverflow.ellipsis,
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
                 ),
               ),
               const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  borderRadius: BorderRadius.circular(10),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: _inkMuted,
                 ),
-                child: Icon(icon, size: 16, color: iconColor),
               ),
             ],
           ),
@@ -142,24 +134,14 @@ class KpiMetricsRow extends StatelessWidget {
           Text(
             value,
             style: const TextStyle(
-              fontFamily: 'Geist',
-              fontSize: 24,
-              fontWeight: FontWeight.w400,
+              fontFamily: AppTypography.fontFamily,
+              fontSize: 26,
+              fontWeight: FontWeight.w700,
+              height: 1.05,
               fontFeatures: [ui.FontFeature.tabularFigures()],
-              letterSpacing: AppTypography.defaultLetterSpacing,
-              color: SariwaColors.textPrimaryDark,
+              letterSpacing: -0.65,
+              color: _inkPrimary,
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w300,
-              letterSpacing: AppTypography.defaultLetterSpacing,
-              color: SariwaColors.textMutedDark,
-            ),
-            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),

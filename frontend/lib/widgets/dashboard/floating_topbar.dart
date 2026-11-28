@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../constants/theme/app_colors.dart';
 import '../../constants/theme/app_typography.dart';
 import '../../models/auth/user_model.dart';
+import '../common/user_account_menu.dart';
 import 'organoleptic_guidelines_dialog.dart';
 
 /// Floating Glassmorphic Topbar Component based on Timber Dashboard Design System (v2.0.0).
@@ -28,27 +29,32 @@ class FloatingTopbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initials = _getInitials(user?.displayName);
-    final displayName = (user?.displayName ?? 'Evaluator').split(' ').first;
+    final effectiveUser = user ??
+        const UserModel(
+          id: 'guest',
+          email: 'active_session@sariwaba.gov',
+          firstName: 'Evaluator',
+          isGuest: true,
+        );
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final isCompact = constraints.maxWidth < 640;
 
         return ClipRRect(
-          borderRadius: BorderRadius.circular(9999),
+          borderRadius: BorderRadius.circular(999),
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
             child: Container(
               padding: EdgeInsets.symmetric(
                 horizontal: isCompact ? 12 : 18,
-                vertical: 10,
+                vertical: 12,
               ),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.85),
-                borderRadius: BorderRadius.circular(9999),
+                color: SariwaColors.cardSurfaceLight.withValues(alpha: 0.85),
+                borderRadius: BorderRadius.circular(999),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.90),
+                  color: SariwaColors.cardSurfaceLight.withValues(alpha: 0.90),
                   width: 1.2,
                 ),
                 boxShadow: const [
@@ -91,7 +97,7 @@ class FloatingTopbar extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 12),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
@@ -100,7 +106,7 @@ class FloatingTopbar extends StatelessWidget {
                                 'SariwaBa',
                                 style: AppTypography.brandLogo.copyWith(
                                   fontSize: 16,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w500,
                                   color: SariwaColors.colorPrimary,
                                   letterSpacing: -0.25,
                                 ),
@@ -111,7 +117,7 @@ class FloatingTopbar extends StatelessWidget {
                                   style: TextStyle(
                                     letterSpacing: -0.25,
                                     fontFamily: AppTypography.fontFamily,
-                                    fontSize: 10.5,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w500,
                                     color: SariwaColors.colorMutedInk,
                                   ),
@@ -129,12 +135,12 @@ class FloatingTopbar extends StatelessWidget {
                   if (!isCompact) ...[
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
+                        horizontal: 12,
+                        vertical: 4,
                       ),
                       decoration: BoxDecoration(
                         color: SariwaColors.colorPale,
-                        borderRadius: BorderRadius.circular(9999),
+                        borderRadius: BorderRadius.circular(999),
                         border: Border.all(
                           color: SariwaColors.colorPrimary.withValues(alpha: 0.20),
                         ),
@@ -150,21 +156,21 @@ class FloatingTopbar extends StatelessWidget {
                               color: SariwaColors.statusFresh,
                             ),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                           Text(
                             'PostgreSQL Active',
                             style: TextStyle(
                               letterSpacing: -0.25,
                               fontFamily: AppTypography.fontFamily,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
                               color: SariwaColors.colorPrimary,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                   ],
 
                   // Notifications Pill Button with Badge
@@ -179,7 +185,7 @@ class FloatingTopbar extends StatelessWidget {
                           shape: BoxShape.circle,
                           color: Colors.white,
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.90),
+                            color: SariwaColors.cardSurfaceLight.withValues(alpha: 0.90),
                           ),
                           boxShadow: const [
                             BoxShadow(
@@ -205,7 +211,7 @@ class FloatingTopbar extends StatelessWidget {
                                 right: -2,
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 4.5,
+                                    horizontal: 4,
                                     vertical: 1.5,
                                   ),
                                   constraints: const BoxConstraints(
@@ -214,7 +220,7 @@ class FloatingTopbar extends StatelessWidget {
                                   ),
                                   decoration: BoxDecoration(
                                     color: SariwaColors.statusSpoiled,
-                                    borderRadius: BorderRadius.circular(9999),
+                                    borderRadius: BorderRadius.circular(999),
                                     boxShadow: const [
                                       BoxShadow(
                                         color: Color(0x33EF4444),
@@ -229,8 +235,8 @@ class FloatingTopbar extends StatelessWidget {
                                       style: const TextStyle(
                                         letterSpacing: -0.25,
                                         fontFamily: AppTypography.fontFamily,
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
                                         color: Colors.white,
                                         height: 1,
                                       ),
@@ -244,214 +250,35 @@ class FloatingTopbar extends StatelessWidget {
                     ),
                   ),
 
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
 
-                  // User Profile Pill with Popup Menu
-                  PopupMenuButton<String>(
+                  // User Profile Pill with Monochrome Popover Menu
+                  UserAccountMenu(
+                    user: effectiveUser,
+                    showLabel: !isCompact,
                     tooltip: 'User menu',
-                    offset: const Offset(0, 48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: const BorderSide(color: SariwaColors.colorLine),
-                    ),
-                    color: Colors.white,
-                    elevation: 10,
-                    onSelected: (value) {
-                      switch (value) {
-                        case 'home':
-                          onHome();
-                          break;
-                        case 'guidelines':
-                          OrganolepticGuidelinesDialog.show(context);
-                          break;
-                        case 'downloads':
-                          onDownloads();
-                          break;
-                        case 'signout':
-                          onSignOut();
-                          break;
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        enabled: false,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              user?.displayName ?? 'Quality Inspector',
-                              style: const TextStyle(
-                                letterSpacing: -0.25,
-                                fontFamily: AppTypography.fontFamily,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: SariwaColors.colorInk,
-                              ),
-                            ),
-                            Text(
-                              user?.email ?? 'active_session@sariwaba.gov',
-                              style: TextStyle(
-                                letterSpacing: -0.25,
-                                fontFamily: AppTypography.fontFamily,
-                                fontSize: 11,
-                                color: SariwaColors.colorMutedInk,
-                              ),
-                            ),
-                          ],
-                        ),
+                    primaryItems: [
+                      UserAccountMenuItem(
+                        icon: Icons.verified_user_outlined,
+                        label: 'PNS 67:2008 Protocol',
+                        onTap: () => OrganolepticGuidelinesDialog.show(context),
                       ),
-                      const PopupMenuDivider(),
-                      const PopupMenuItem(
-                        value: 'guidelines',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.verified_user_outlined,
-                              size: 17,
-                              color: SariwaColors.colorPrimary,
-                            ),
-                            SizedBox(width: 10),
-                            Text(
-                              'PNS 67:2008 Protocol',
-                              style: TextStyle(
-                                letterSpacing: -0.25,
-                                fontFamily: AppTypography.fontFamily,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
+                      UserAccountMenuItem(
+                        icon: Icons.download_outlined,
+                        label: 'Mobile App & Models',
+                        onTap: onDownloads,
                       ),
-                      const PopupMenuItem(
-                        value: 'downloads',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.download_outlined,
-                              size: 17,
-                              color: SariwaColors.colorMutedInk,
-                            ),
-                            SizedBox(width: 10),
-                            Text(
-                              'Mobile App & Models',
-                              style: TextStyle(
-                                letterSpacing: -0.25,
-                                fontFamily: AppTypography.fontFamily,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'home',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.home_outlined,
-                              size: 17,
-                              color: SariwaColors.colorMutedInk,
-                            ),
-                            SizedBox(width: 10),
-                            Text(
-                              'Public Home Page',
-                              style: TextStyle(
-                                letterSpacing: -0.25,
-                                fontFamily: AppTypography.fontFamily,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const PopupMenuDivider(),
-                      const PopupMenuItem(
-                        value: 'signout',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.logout_rounded,
-                              size: 17,
-                              color: SariwaColors.statusSpoiled,
-                            ),
-                            SizedBox(width: 10),
-                            Text(
-                              'Sign Out',
-                              style: TextStyle(
-                                letterSpacing: -0.25,
-                                fontFamily: AppTypography.fontFamily,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: SariwaColors.statusSpoiled,
-                              ),
-                            ),
-                          ],
-                        ),
+                      UserAccountMenuItem(
+                        icon: Icons.home_outlined,
+                        label: 'Home Page',
+                        onTap: onHome,
                       ),
                     ],
-                    child: Container(
-                      padding: const EdgeInsets.only(
-                        left: 4,
-                        right: 10,
-                        top: 4,
-                        bottom: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(9999),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.90),
-                        ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x0A0A2229),
-                            blurRadius: 8,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 28,
-                            height: 28,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: SariwaColors.colorPrimary,
-                            ),
-                            child: Center(
-                              child: Text(
-                                initials,
-                                style: const TextStyle(
-                                  letterSpacing: -0.25,
-                                  fontFamily: AppTypography.fontFamily,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            displayName,
-                            style: const TextStyle(
-                              letterSpacing: -0.25,
-                              fontFamily: AppTypography.fontFamily,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: SariwaColors.colorInk,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 16,
-                            color: SariwaColors.colorMutedInk,
-                          ),
-                        ],
-                      ),
+                    signOutItem: UserAccountMenuItem(
+                      icon: Icons.logout_rounded,
+                      label: 'Sign out',
+                      isDestructive: true,
+                      onTap: onSignOut,
                     ),
                   ),
                 ],
@@ -461,14 +288,5 @@ class FloatingTopbar extends StatelessWidget {
         );
       },
     );
-  }
-
-  String _getInitials(String? name) {
-    if (name == null || name.trim().isEmpty) return 'EV';
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.length == 1) {
-      return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
-    }
-    return (parts[0][0] + parts[1][0]).toUpperCase();
   }
 }

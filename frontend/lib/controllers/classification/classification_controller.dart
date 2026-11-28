@@ -1,9 +1,11 @@
+import 'dart:convert';
+import 'dart:ui' as ui;
+
 import '../auth/auth_controller.dart';
 import '../../services/storage/guest_history_cache.dart';
 
-import 'dart:ui';
-
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -381,6 +383,18 @@ class ClassificationController extends StateNotifier<ClassificationState> {
         return true;
       }
       return false;
+    } on PlatformException catch (e) {
+      final isDenied = e.code.toLowerCase().contains('denied') ||
+          e.code.toLowerCase().contains('permission');
+      state = state.copyWith(
+        errorMessage: isDenied
+            ? 'Permission denied. Enable Camera or Photo access in device Settings.'
+            : 'Unable to select image. Please try another photo.',
+        errorCode: isDenied ? 'PERMISSION_DENIED' : 'INVALID_IMAGE',
+        isInputRejection: true,
+        clearSuccess: true,
+      );
+      return false;
     } catch (_) {
       state = state.copyWith(
         errorMessage: 'Unable to select image. Please try another photo.',
@@ -419,6 +433,15 @@ class ClassificationController extends StateNotifier<ClassificationState> {
       } else if (mounted && photos.length > 1) {
         await processBatch(photos);
       }
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      final isDenied = e.code.toLowerCase().contains('denied') ||
+          e.code.toLowerCase().contains('permission');
+      state = state.copyWith(
+        errorMessage: isDenied
+            ? 'Photo permission denied. Enable Photo access in device Settings.'
+            : 'Could not open the photo picker.',
+      );
     } catch (_) {
       if (!mounted) return;
       state = state.copyWith(errorMessage: 'Could not open the photo picker.');
@@ -495,10 +518,12 @@ class ClassificationController extends StateNotifier<ClassificationState> {
             regionType: effectiveRegion.apiValue,
           );
           if (!mounted) return;
-          final history = await _historyWithResult(result);
+          final enrichedResult = await _attachThumbnailIfNeeded(result, bytes);
+          if (!mounted) return;
+          final history = await _historyWithResult(enrichedResult);
           if (!mounted) return;
           state = state.copyWith(history: history);
-          _updateBatchItem(i, BatchScanStatus.complete, result: result);
+          _updateBatchItem(i, BatchScanStatus.complete, result: enrichedResult);
         } on ClassificationApiException catch (e) {
           if (!mounted) return;
           final effectiveRegion = state.selectedRegion ?? AnatomicalRegion.auto;
@@ -525,13 +550,18 @@ class ClassificationController extends StateNotifier<ClassificationState> {
                   regionType: 'eye',
                 );
                 if (!mounted) return;
-                final history = await _historyWithResult(eyeResultClass);
+                final enrichedEyeResult = await _attachThumbnailIfNeeded(
+                  eyeResultClass,
+                  eyeResult.proposals.first.bytes,
+                );
+                if (!mounted) return;
+                final history = await _historyWithResult(enrichedEyeResult);
                 if (!mounted) return;
                 state = state.copyWith(history: history);
                 _updateBatchItem(
                   i,
                   BatchScanStatus.complete,
-                  result: eyeResultClass,
+                  result: enrichedEyeResult,
                 );
                 continue;
               }
@@ -614,6 +644,40 @@ class ClassificationController extends StateNotifier<ClassificationState> {
       result: result,
     );
     state = state.copyWith(batchScans: List.unmodifiable(items));
+  }
+
+  Future<ClassificationResult> _attachThumbnailIfNeeded(
+    ClassificationResult result,
+    Uint8List sourceBytes,
+  ) async {
+    if (result.thumbnailBase64 != null && result.thumbnailBase64!.isNotEmpty) {
+      return result;
+    }
+    final encoded = await _encodeThumbnailBase64(sourceBytes);
+    if (encoded == null) return result;
+    return result.copyWith(thumbnailBase64: encoded);
+  }
+
+  /// Downscales scanned image bytes to a lightweight PNG thumbnail (<= 144px)
+  /// so Guest and offline/local history rows display real thumbnails without
+  /// bloating local storage.
+  Future<String?> _encodeThumbnailBase64(Uint8List sourceBytes) async {
+    if (sourceBytes.isEmpty) return null;
+    ui.Codec? codec;
+    ui.Image? image;
+    try {
+      codec = await ui.instantiateImageCodec(sourceBytes, targetWidth: 144);
+      final frame = await codec.getNextFrame();
+      image = frame.image;
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return null;
+      return base64Encode(byteData.buffer.asUint8List());
+    } catch (_) {
+      return null;
+    } finally {
+      image?.dispose();
+      codec?.dispose();
+    }
   }
 
   Future<List<ClassificationResult>> _historyWithResult(
@@ -1165,29 +1229,40 @@ class ClassificationController extends StateNotifier<ClassificationState> {
       // Ignore stale response if image, region, or crop changed while in flight
       if (!mounted || requestId != _activeRequestId) return;
 
-      final updatedHistory = await _historyWithResult(result);
+      final enrichedResult = await _attachThumbnailIfNeeded(
+        result,
+        bytesToSubmit,
+      );
+      if (!mounted || requestId != _activeRequestId) return;
+
+      final updatedHistory = await _historyWithResult(enrichedResult);
       if (!mounted || requestId != _activeRequestId) return;
       final batchIndex = _reviewedBatchIndex;
       if (batchIndex != null) {
-        _updateBatchItem(batchIndex, BatchScanStatus.complete, result: result);
+        _updateBatchItem(
+          batchIndex,
+          BatchScanStatus.complete,
+          result: enrichedResult,
+        );
       }
 
       final updatedEyeFreshness = Map<int, bool>.from(
         state.eyeProposalFreshness,
       );
       if (state.selectedEyeProposalIndex != null) {
-        updatedEyeFreshness[state.selectedEyeProposalIndex!] = result.isFresh;
+        updatedEyeFreshness[state.selectedEyeProposalIndex!] =
+            enrichedResult.isFresh;
       }
 
       state = state.copyWith(
         isClassifying: false,
         clearProcessingStage: true,
-        latestResult: result,
+        latestResult: enrichedResult,
         history: updatedHistory,
         eyeProposalFreshness: updatedEyeFreshness,
         successMessage: !isAuthenticated
             ? 'Analysis complete. Saved on this device only (latest 10 guest scans).'
-            : result.saved
+            : enrichedResult.saved
             ? 'Analysis complete. Result saved to your classification history.'
             : 'Analysis complete. Result was not saved to your account.',
       );

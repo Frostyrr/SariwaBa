@@ -14,15 +14,15 @@ class UserAvatar extends StatelessWidget {
     final url = user?.profilePicture?.trim();
     final name = user?.displayName.trim() ?? '';
     final fallback = ColoredBox(
-      color: const Color(0xFFE6F6F4),
+      color: const Color(0xFFF5F5F7),
       child: Center(
         child: Text(
           name.isEmpty ? 'G' : name.characters.first.toUpperCase(),
           style: TextStyle(
             fontFamily: 'Geist',
             fontSize: radius * .8,
-            fontWeight: FontWeight.w500,
-            color: const Color(0xFF0F766E),
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF111111),
           ),
         ),
       ),

@@ -3,14 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../../../controllers/classification/classification_controller.dart';
 import '../../../models/classification/classification_result.dart';
-import '../../../constants/config/app_config.dart';
 import '../../../constants/theme/app_colors.dart';
 import '../../../constants/theme/app_typography.dart';
 import '../../../utils/csv_export.dart';
 import '../../../widgets/dashboard/frosted_glass_card.dart';
-import '../../../widgets/dashboard/dashboard_atmospheric_banner.dart';
 import '../../../widgets/dashboard/history_delete_dialog.dart';
 import '../../../widgets/dashboard/inspection_details_modal.dart';
+import '../../../widgets/dashboard/kpi_metrics_row.dart';
+import '../../../widgets/dashboard/scan_thumbnail.dart';
 
 /// Dedicated Inspection History management view with Gmail-style instant checkmarks,
 /// batch selection toolbar, and full pagination.
@@ -33,6 +33,8 @@ class HistoryPageSection extends StatefulWidget {
 }
 
 class _HistoryPageSectionState extends State<HistoryPageSection> {
+  static bool _cachedShowKpis = true;
+
   final TextEditingController _searchController = TextEditingController();
   String _historyFilter = 'All'; // 'All', 'Fresh', 'Not Fresh'
   String _regionFilter = 'All'; // 'All', 'Eye', 'Gill'
@@ -43,6 +45,17 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
   // Gmail-style pagination state
   int _currentPage = 1;
   int _pageSize = 10;
+  bool _showMobileFilters = false;
+  bool _showKpiSummary = _cachedShowKpis;
+  bool _isMobileSelectionMode = false;
+
+  void _toggleKpiSummary() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _showKpiSummary = !_showKpiSummary;
+      _cachedShowKpis = _showKpiSummary;
+    });
+  }
 
   @override
   void dispose() {
@@ -52,6 +65,24 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
 
   String _formatDateTime(DateTime? dt) =>
       InspectionDetailsModal.formatDateTime(dt);
+
+  String _formatDesktopScanTitle(int? scanId) {
+    if (scanId != null && scanId > 0) {
+      return '#$scanId';
+    }
+    return 'Local scan';
+  }
+
+  String _formatMobileScanTitle(ClassificationResult scan) {
+    final region = (scan.regionType ?? 'Eye').toLowerCase() == 'gill'
+        ? 'Gill'
+        : 'Eye';
+    final scanId = scan.scanId;
+    if (scanId != null && scanId > 0) {
+      return '$region · #$scanId';
+    }
+    return '$region Scan';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -119,424 +150,393 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
     final allOnPageSelected = pageIds.isNotEmpty && selectedOnPage == pageIds.length;
     final someOnPageSelected = selectedOnPage > 0 && !allOnPageSelected;
 
-    return RefreshIndicator.adaptive(
-      color: SariwaColors.brandPrimary,
-      onRefresh: () async {
-        HapticFeedback.lightImpact();
-        await widget.controller.loadHistory();
-      },
-      child: SingleChildScrollView(
-        controller: widget.scrollController,
-        physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
-        ),
-        padding: EdgeInsets.symmetric(
-          horizontal: widget.isDesktop ? 36 : 16,
-          vertical: widget.isDesktop ? 28 : 16,
-        ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1320),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Image-backed section header
-              DashboardAtmosphericBanner(
-                content: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    const Expanded(
+    return SafeArea(
+      top: !widget.isDesktop,
+      bottom: false,
+      child: RefreshIndicator.adaptive(
+        color: const Color(0xFF111111),
+        onRefresh: () async {
+          HapticFeedback.lightImpact();
+          await widget.controller.loadHistory();
+        },
+        child: SingleChildScrollView(
+          controller: widget.scrollController,
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            widget.isDesktop ? 32 : 0,
+            widget.isDesktop ? 40 : 0,
+            widget.isDesktop ? 32 : 0,
+            widget.isDesktop ? 32 : 128,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1320),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (widget.isDesktop)
+                    // Desktop monochrome header with Hide/Show Stats pill
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                'History & Insights',
+                                style: TextStyle(
+                                  fontFamily: 'Geist',
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.7,
+                                  color: Color(0xFF111111),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Past scans, trends, and CSV export.',
+                                style: TextStyle(
+                                  fontFamily: 'Geist',
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w400,
+                                  height: 1.4,
+                                  color: Color(0xFF737373),
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Semantics(
+                          button: true,
+                          toggled: _showKpiSummary,
+                          label: _showKpiSummary ? 'Hide stats' : 'Show stats',
+                          child: OutlinedButton.icon(
+                            key: const Key('toggle_history_kpis_button'),
+                            onPressed: _toggleKpiSummary,
+                            icon: Icon(
+                              _showKpiSummary
+                                  ? CupertinoIcons.eye_slash
+                                  : CupertinoIcons.chart_bar,
+                              size: 14,
+                              color: const Color(0xFF111111),
+                            ),
+                            label: Text(
+                              _showKpiSummary ? 'Hide Stats' : 'Show Stats',
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: const Color(0xFF111111),
+                              side: const BorderSide(color: Color(0x1A171717)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              shape: const StadiumBorder(),
+                              textStyle: const TextStyle(
+                                fontFamily: 'Geist',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    _buildMobileHistoryHeader(filtered),
+
+                  // Desktop: collapsible KPI grid | Mobile: padded content with search + compact summary strip + list
+                  if (widget.isDesktop) ...[
+                    AnimatedCrossFade(
+                      firstChild: Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: KpiMetricsRow(history: filtered),
+                      ),
+                      secondChild: const SizedBox(width: double.infinity),
+                      crossFadeState: _showKpiSummary
+                          ? CrossFadeState.showFirst
+                          : CrossFadeState.showSecond,
+                      duration: const Duration(milliseconds: 220),
+                      sizeCurve: Curves.easeOutCubic,
+                    ),
+                    const SizedBox(height: 16),
+                    FrostedGlassCard(
+                      padding: const EdgeInsets.all(24),
+                      borderRadius: 20,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Inspection History',
-                            style: TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w500, // Medium for titles
-                              letterSpacing: AppTypography.defaultLetterSpacing,
-                              color: Colors.white,
-                            ),
+                          _buildHistoryFilterBar(true, filtered),
+                          const SizedBox(height: 16),
+                          _buildGmailToolbar(
+                            totalItems: totalItems,
+                            startIndex: startIndex,
+                            endIndex: endIndex,
+                            totalPages: totalPages,
+                            allOnPageSelected: allOnPageSelected,
+                            someOnPageSelected: someOnPageSelected,
+                            pageIds: pageIds,
+                            filtered: filtered,
+                            isDesktop: true,
                           ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Review and manage your previous freshness assessments.',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w300, // Lighter for body
-                              letterSpacing: AppTypography.defaultLetterSpacing,
-                              color: Color(0xFFD1FAF4),
+                          const SizedBox(height: 16),
+                          if (filtered.isEmpty)
+                            _buildEmptyHistoryState(
+                              activeFilter: _historyFilter,
+                              hasAnyHistory: widget.history.isNotEmpty,
+                            )
+                          else ...[
+                            _buildDesktopDataTable(
+                              pageScans: pageScans,
+                              allOnPageSelected: allOnPageSelected,
+                              someOnPageSelected: someOnPageSelected,
+                              pageIds: pageIds,
                             ),
-                          ),
+                            const SizedBox(height: 16),
+                            _buildBottomPaginationBar(
+                              totalItems: totalItems,
+                              startIndex: startIndex,
+                              endIndex: endIndex,
+                              totalPages: totalPages,
+                            ),
+                          ],
                         ],
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    FilledButton.icon(
-                      key: const Key('export_history_csv_button'),
-                      onPressed: filtered.isEmpty
-                          ? null
-                          : () async {
-                              final downloaded = await exportAnalyticsCsv(filtered);
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      downloaded
-                                          ? 'Exported ${filtered.length} history records to CSV.'
-                                          : 'Could not export CSV.',
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                      icon: const Icon(CupertinoIcons.arrow_down_doc, size: 16),
-                      label: const Text('Export CSV'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: 0.18),
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor: Colors.white.withValues(alpha: 0.08),
-                        disabledForegroundColor: Colors.white54,
+                  ] else
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Full-width Search scans... directly below History title
+                          _buildHistoryFilterBar(false, filtered),
+                          const SizedBox(height: 12),
+                          _buildMobileSummaryStrip(filtered),
+                          const SizedBox(height: 12),
+                          if (filtered.isEmpty)
+                            _buildEmptyHistoryState(
+                              activeFilter: _historyFilter,
+                              hasAnyHistory: widget.history.isNotEmpty,
+                            )
+                          else
+                            Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: Colors.black.withValues(alpha: 0.06),
+                                ),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (_isMobileSelectionMode) ...[
+                                      _buildMobileListHeader(filtered),
+                                      const Divider(
+                                        height: 1,
+                                        color: Color(0xFFF0F0F2),
+                                      ),
+                                    ],
+                                    _buildMobileHistoryList(filtered),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+
+                  const SizedBox(height: 36),
+                  _buildSimpleFooter(),
+                ],
               ),
-
-              const SizedBox(height: 20),
-
-              // Unified History Management Card
-              FrostedGlassCard(
-                padding: EdgeInsets.all(widget.isDesktop ? 22 : 16),
-                borderRadius: 24,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Top Filter Controls Row (Search, Region, Status, Sort)
-                    _buildHistoryFilterBar(widget.isDesktop),
-
-                    const SizedBox(height: 18),
-
-                    // Gmail-style Batch Actions & Pagination Toolbar
-                    _buildGmailToolbar(
-                      totalItems: totalItems,
-                      startIndex: startIndex,
-                      endIndex: endIndex,
-                      totalPages: totalPages,
-                      allOnPageSelected: allOnPageSelected,
-                      someOnPageSelected: someOnPageSelected,
-                      pageIds: pageIds,
-                      filtered: filtered,
-                      isDesktop: widget.isDesktop,
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Data Table or Empty State
-                    if (filtered.isEmpty)
-                      _buildEmptyHistoryState(
-                        activeFilter: _historyFilter,
-                        hasAnyHistory: widget.history.isNotEmpty,
-                      )
-                    else if (widget.isDesktop)
-                      _buildDesktopDataTable(
-                        pageScans: pageScans,
-                        allOnPageSelected: allOnPageSelected,
-                        someOnPageSelected: someOnPageSelected,
-                        pageIds: pageIds,
-                      )
-                    else
-                      _buildMobileHistoryList(pageScans),
-
-                    // Bottom pagination when items exist
-                    if (filtered.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      _buildBottomPaginationBar(
-                        totalItems: totalItems,
-                        startIndex: startIndex,
-                        endIndex: endIndex,
-                        totalPages: totalPages,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 36),
-              _buildSimpleFooter(),
-            ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
 
-  Widget _buildHistoryFilterBar(bool isDesktop) {
-    final searchInput = _buildLabeledFilterControl(
-      label: 'Search inspections',
-      child: Container(
-        height: 42,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: SariwaColors.borderLightTeal,
-            width: 1.0,
+  Widget _buildHistoryFilterBar(
+    bool isDesktop,
+    List<ClassificationResult> filtered,
+  ) {
+    final searchPill = Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: isDesktop ? SariwaColors.colorSurface : Colors.white,
+        borderRadius: BorderRadius.circular(isDesktop ? 999 : 16),
+        border: Border.all(
+          color: isDesktop
+              ? SariwaColors.colorLine
+              : Colors.black.withValues(alpha: 0.08),
+          width: 1.0,
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            CupertinoIcons.search,
+            size: 16,
+            color: SariwaColors.inkSlateMuted,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF0F172A).withValues(alpha: 0.07),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-            BoxShadow(
-              color: SariwaColors.brandPrimary.withValues(alpha: 0.04),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              CupertinoIcons.search,
-              size: 16,
-              color: Color(0xFF64748B),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                controller: _searchController,
-                onChanged: (val) => setState(() {
-                  _searchQuery = val;
-                  _currentPage = 1;
-                }),
-                style: const TextStyle(
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: _searchController,
+              onChanged: (val) => setState(() {
+                _searchQuery = val;
+                _currentPage = 1;
+              }),
+              style: const TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
+                letterSpacing: -0.2,
+                color: SariwaColors.inkSlate,
+              ),
+              decoration: const InputDecoration(
+                hintText: 'Search scans...',
+                hintStyle: TextStyle(
                   fontFamily: AppTypography.fontFamily,
-                  fontSize: 13,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w300,
                   letterSpacing: -0.2,
-                  color: Color(0xFF0F172A),
+                  color: SariwaColors.inkSlateSubtle,
                 ),
-                decoration: const InputDecoration(
-                  hintText: 'Scan ID, date, or region...',
-                  hintStyle: TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: 13,
-                    letterSpacing: -0.2,
-                    color: Color(0xFF94A3B8),
-                  ),
-                  isDense: true,
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
-                ),
+                filled: false,
+                isDense: true,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
               ),
             ),
-            if (_searchQuery.isNotEmpty)
-              GestureDetector(
-                onTap: () {
-                  _searchController.clear();
-                  setState(() {
-                    _searchQuery = '';
-                    _currentPage = 1;
-                  });
-                },
-                child: const Icon(
-                  CupertinoIcons.xmark_circle_fill,
-                  size: 15,
-                  color: Color(0xFF94A3B8),
-                ),
+          ),
+          if (_searchQuery.isNotEmpty)
+            IconButton(
+              onPressed: () {
+                _searchController.clear();
+                setState(() {
+                  _searchQuery = '';
+                  _currentPage = 1;
+                });
+              },
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              tooltip: 'Clear search',
+              icon: const Icon(
+                CupertinoIcons.xmark_circle_fill,
+                size: 16,
+                color: SariwaColors.inkSlateSubtle,
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
 
+    final searchInput = isDesktop
+        ? _buildLabeledFilterControl(
+            label: 'Search inspections',
+            child: searchPill,
+          )
+        : searchPill;
+
     final regionDropdown = _buildLabeledFilterControl(
       label: 'Inspection region',
-      child: Container(
-        height: 42,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: SariwaColors.borderLightTeal,
-            width: 1.0,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF0F172A).withValues(alpha: 0.07),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-            BoxShadow(
-              color: SariwaColors.brandPrimary.withValues(alpha: 0.04),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            value: _regionFilter,
-            isExpanded: true,
-            icon: const Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 20,
-              color: Color(0xFF64748B),
-            ),
-            style: const TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: 13,
-              fontWeight: FontWeight.w400,
-              letterSpacing: -0.2,
-              color: Color(0xFF0F172A),
-            ),
-            borderRadius: BorderRadius.circular(12),
-            dropdownColor: Colors.white,
-            elevation: 3,
-            items: const [
-              DropdownMenuItem(value: 'All', child: Text('All regions')),
-              DropdownMenuItem(value: 'Eye', child: Text('Eye (Mata)')),
-              DropdownMenuItem(value: 'Gill', child: Text('Gill (Hasang)')),
-            ],
-            onChanged: (val) {
-              if (val != null) {
-                setState(() {
-                  _regionFilter = val;
-                  _currentPage = 1;
-                });
-              }
-            },
-          ),
-        ),
+      child: _buildMenuAnchorFilter(
+        value: _regionFilter,
+        options: const [
+          ('All', 'All regions'),
+          ('Eye', 'Eye (Mata)'),
+          ('Gill', 'Gill (Hasang)'),
+        ],
+        onSelected: (val) => setState(() {
+          _regionFilter = val;
+          _currentPage = 1;
+        }),
       ),
     );
 
     final statusDropdown = _buildLabeledFilterControl(
       label: 'Freshness status',
-      child: Container(
-        height: 42,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: SariwaColors.borderLightTeal,
-            width: 1.0,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF0F172A).withValues(alpha: 0.07),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-            BoxShadow(
-              color: SariwaColors.brandPrimary.withValues(alpha: 0.04),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            value: _historyFilter,
-            isExpanded: true,
-            icon: const Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 20,
-              color: Color(0xFF64748B),
-            ),
-            style: const TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: 13,
-              fontWeight: FontWeight.w400,
-              letterSpacing: -0.2,
-              color: Color(0xFF0F172A),
-            ),
-            borderRadius: BorderRadius.circular(12),
-            dropdownColor: Colors.white,
-            elevation: 3,
-            items: const [
-              DropdownMenuItem(value: 'All', child: Text('All statuses')),
-              DropdownMenuItem(value: 'Fresh', child: Text('Fresh only')),
-              DropdownMenuItem(value: 'Not Fresh', child: Text('Not Fresh only')),
-            ],
-            onChanged: (val) {
-              if (val != null) {
-                setState(() {
-                  _historyFilter = val;
-                  _currentPage = 1;
-                });
-              }
-            },
-          ),
-        ),
+      child: _buildMenuAnchorFilter(
+        value: _historyFilter,
+        options: const [
+          ('All', 'All statuses'),
+          ('Fresh', 'Fresh only'),
+          ('Not Fresh', 'Not Fresh only'),
+        ],
+        onSelected: (val) => setState(() {
+          _historyFilter = val;
+          _currentPage = 1;
+        }),
       ),
     );
 
     final sortDropdown = _buildLabeledFilterControl(
       label: 'Sort by',
-      child: Container(
-        height: 42,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: SariwaColors.borderLightTeal,
-            width: 1.0,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF0F172A).withValues(alpha: 0.07),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-            BoxShadow(
-              color: SariwaColors.brandPrimary.withValues(alpha: 0.04),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            value: _sortOrder,
-            isExpanded: true,
-            icon: const Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 20,
-              color: Color(0xFF64748B),
-            ),
-            style: const TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: 13,
-              fontWeight: FontWeight.w400,
-              letterSpacing: -0.2,
-              color: Color(0xFF0F172A),
-            ),
-            borderRadius: BorderRadius.circular(12),
-            dropdownColor: Colors.white,
-            elevation: 3,
-            items: const [
-              DropdownMenuItem(value: 'Newest', child: Text('Newest first')),
-              DropdownMenuItem(value: 'Oldest', child: Text('Oldest first')),
-              DropdownMenuItem(value: 'Highest', child: Text('Highest confidence')),
-              DropdownMenuItem(value: 'Lowest', child: Text('Lowest confidence')),
-            ],
-            onChanged: (val) {
-              if (val != null) {
-                setState(() {
-                  _sortOrder = val;
-                  _currentPage = 1;
-                });
+      child: _buildMenuAnchorFilter(
+        value: _sortOrder,
+        options: const [
+          ('Newest', 'Newest first'),
+          ('Oldest', 'Oldest first'),
+          ('Highest', 'Highest confidence'),
+          ('Lowest', 'Lowest confidence'),
+        ],
+        onSelected: (val) => setState(() {
+          _sortOrder = val;
+          _currentPage = 1;
+        }),
+      ),
+    );
+
+    final exportButton = OutlinedButton.icon(
+      key: const Key('export_history_csv_button'),
+      onPressed: filtered.isEmpty
+          ? null
+          : () async {
+              final downloaded = await exportAnalyticsCsv(filtered);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      downloaded
+                          ? 'Exported ${filtered.length} history records to CSV.'
+                          : 'Could not export CSV.',
+                    ),
+                  ),
+                );
               }
             },
-          ),
+      icon: const Icon(CupertinoIcons.arrow_down_doc, size: 16),
+      label: const Text('Export CSV'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: const Color(0xFF111111),
+        backgroundColor: Colors.white,
+        side: BorderSide(
+          color: Colors.black.withValues(alpha: 0.10),
+        ),
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
         ),
       ),
     );
@@ -552,6 +552,8 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
           Expanded(flex: 2, child: statusDropdown),
           const SizedBox(width: 12),
           Expanded(flex: 2, child: sortDropdown),
+          const SizedBox(width: 12),
+          exportButton,
         ],
       );
     }
@@ -560,17 +562,469 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         searchInput,
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(child: regionDropdown),
-            const SizedBox(width: 10),
-            Expanded(child: statusDropdown),
-          ],
+        AnimatedCrossFade(
+          firstChild: const SizedBox.shrink(),
+          secondChild: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: regionDropdown),
+                    const SizedBox(width: 12),
+                    Expanded(child: statusDropdown),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                sortDropdown,
+              ],
+            ),
+          ),
+          crossFadeState: _showMobileFilters
+              ? CrossFadeState.showSecond
+              : CrossFadeState.showFirst,
+          duration: const Duration(milliseconds: 200),
+          sizeCurve: Curves.easeOutCubic,
         ),
-        const SizedBox(height: 10),
-        sortDropdown,
       ],
+    );
+  }
+
+  /// Unified iOS Large Title + Utility Row header for Mobile History
+  Widget _buildMobileHistoryHeader(List<ClassificationResult> filtered) {
+    final total = filtered.length;
+    final activeFilterCount = (_regionFilter != 'All' ? 1 : 0) +
+        (_historyFilter != 'All' ? 1 : 0) +
+        (_sortOrder != 'Newest' ? 1 : 0);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: 36,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  '$total ${total == 1 ? 'scan' : 'scans'}',
+                  style: const TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF737373),
+                  ),
+                ),
+                MenuAnchor(
+                  alignmentOffset: const Offset(-140, 6),
+                  style: MenuStyle(
+                    backgroundColor: const WidgetStatePropertyAll(Colors.white),
+                    surfaceTintColor:
+                        const WidgetStatePropertyAll(Colors.transparent),
+                    elevation: const WidgetStatePropertyAll(6),
+                    shadowColor: WidgetStatePropertyAll(
+                      Colors.black.withValues(alpha: 0.12),
+                    ),
+                    padding: const WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+                    ),
+                    shape: WidgetStatePropertyAll(
+                      RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(
+                          color: Colors.black.withValues(alpha: 0.08),
+                        ),
+                      ),
+                    ),
+                  ),
+                  menuChildren: [
+                    _buildOverflowMenuItem(
+                      icon: CupertinoIcons.checkmark_circle,
+                      label: _isMobileSelectionMode
+                          ? 'Done Selecting'
+                          : 'Select',
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        setState(() {
+                          _isMobileSelectionMode = !_isMobileSelectionMode;
+                          if (!_isMobileSelectionMode) {
+                            _selectedHistoryScanIds.clear();
+                          }
+                        });
+                      },
+                    ),
+                    _buildOverflowMenuItem(
+                      icon: CupertinoIcons.slider_horizontal_3,
+                      label: _showMobileFilters
+                          ? 'Hide Filters'
+                          : (activeFilterCount > 0
+                              ? 'Filter ($activeFilterCount)'
+                              : 'Filter'),
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        setState(
+                          () => _showMobileFilters = !_showMobileFilters,
+                        );
+                      },
+                    ),
+                    _buildOverflowMenuItem(
+                      icon: CupertinoIcons.arrow_up_arrow_down,
+                      label: 'Sort by',
+                      onPressed: () => _showMobileSortSheet(),
+                    ),
+                    _buildOverflowMenuItem(
+                      key: const Key('export_history_csv_button'),
+                      icon: CupertinoIcons.arrow_down_doc,
+                      label: 'Export CSV',
+                      enabled: filtered.isNotEmpty,
+                      onPressed: filtered.isEmpty
+                          ? null
+                          : () async {
+                              final downloaded =
+                                  await exportAnalyticsCsv(filtered);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      downloaded
+                                          ? 'Exported ${filtered.length} history records to CSV.'
+                                          : 'Could not export CSV.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                    ),
+                  ],
+                  builder: (context, controller, _) {
+                    return Semantics(
+                      button: true,
+                      label: 'More history actions',
+                      child: Tooltip(
+                        message: 'More actions',
+                        child: Material(
+                          color: Colors.white,
+                          shape: CircleBorder(
+                            side: BorderSide(
+                              color: Colors.black.withValues(alpha: 0.08),
+                            ),
+                          ),
+                          child: InkWell(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              if (controller.isOpen) {
+                                controller.close();
+                              } else {
+                                controller.open();
+                              }
+                            },
+                            customBorder: const CircleBorder(),
+                            child: const SizedBox(
+                              width: 36,
+                              height: 36,
+                              child: Icon(
+                                Icons.more_horiz,
+                                size: 18,
+                                color: Color(0xFF111111),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'History',
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: 28,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.6,
+              height: 1.15,
+              color: Color(0xFF111111),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOverflowMenuItem({
+    Key? key,
+    required IconData icon,
+    required String label,
+    bool enabled = true,
+    VoidCallback? onPressed,
+  }) {
+    return MenuItemButton(
+      key: key,
+      onPressed: enabled ? onPressed : null,
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.hovered)) {
+            return const Color(0xFFF5F5F7);
+          }
+          return Colors.transparent;
+        }),
+        foregroundColor: WidgetStatePropertyAll(
+          enabled ? const Color(0xFF111111) : const Color(0xFFA3A3A3),
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        ),
+        minimumSize: const WidgetStatePropertyAll(Size(176, 40)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 16,
+            color: enabled ? const Color(0xFF111111) : const Color(0xFFA3A3A3),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color:
+                  enabled ? const Color(0xFF111111) : const Color(0xFFA3A3A3),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showMobileSortSheet() {
+    const options = [
+      ('Newest', 'Newest first'),
+      ('Oldest', 'Oldest first'),
+      ('Highest', 'Highest confidence'),
+      ('Lowest', 'Lowest confidence'),
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: false,
+      barrierColor: Colors.black.withValues(alpha: 0.35),
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD4D4D8),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Sort by',
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF111111),
+                ),
+              ),
+              const SizedBox(height: 10),
+              for (final opt in options)
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  tileColor: _sortOrder == opt.$1
+                      ? const Color(0xFFF5F5F7)
+                      : Colors.transparent,
+                  title: Text(
+                    opt.$2,
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: 14,
+                      fontWeight: _sortOrder == opt.$1
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                      color: const Color(0xFF111111),
+                    ),
+                  ),
+                  trailing: _sortOrder == opt.$1
+                      ? const Icon(
+                          CupertinoIcons.checkmark,
+                          size: 16,
+                          color: Color(0xFF111111),
+                        )
+                      : null,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _sortOrder = opt.$1;
+                      _currentPage = 1;
+                    });
+                    Navigator.of(sheetCtx).pop();
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMenuAnchorFilter({
+    required String value,
+    required List<(String, String)> options,
+    required ValueChanged<String> onSelected,
+  }) {
+    final currentLabel = options
+        .firstWhere((o) => o.$1 == value, orElse: () => options.first)
+        .$2;
+
+    return MenuAnchor(
+      alignmentOffset: const Offset(0, 6),
+      style: MenuStyle(
+        backgroundColor: const WidgetStatePropertyAll(Colors.white),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(6),
+        shadowColor: WidgetStatePropertyAll(
+          Colors.black.withValues(alpha: 0.10),
+        ),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: Colors.black.withValues(alpha: 0.08)),
+          ),
+        ),
+      ),
+      menuChildren: options.map((opt) {
+        final isSelected = opt.$1 == value;
+        return MenuItemButton(
+          onPressed: () => onSelected(opt.$1),
+          style: ButtonStyle(
+            backgroundColor: WidgetStateProperty.resolveWith((states) {
+              if (isSelected) return const Color(0xFFF5F5F7);
+              if (states.contains(WidgetState.hovered)) {
+                return Colors.black.withValues(alpha: 0.03);
+              }
+              return Colors.transparent;
+            }),
+            foregroundColor: const WidgetStatePropertyAll(Color(0xFF111111)),
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+            minimumSize: const WidgetStatePropertyAll(Size(168, 38)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Expanded(
+                child: Text(
+                  opt.$2,
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                    color: const Color(0xFF111111),
+                  ),
+                ),
+              ),
+              if (isSelected) ...[
+                const SizedBox(width: 10),
+                const Icon(
+                  CupertinoIcons.checkmark,
+                  size: 14,
+                  color: Color(0xFF111111),
+                ),
+              ],
+            ],
+          ),
+        );
+      }).toList(),
+      builder: (context, controller, _) {
+        return InkWell(
+          onTap: () {
+            if (controller.isOpen) {
+              controller.close();
+            } else {
+              controller.open();
+            }
+          },
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: controller.isOpen
+                    ? Colors.black.withValues(alpha: 0.22)
+                    : Colors.black.withValues(alpha: 0.09),
+                width: 1.0,
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    currentLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: -0.2,
+                      color: Color(0xFF111111),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  controller.isOpen
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  size: 20,
+                  color: const Color(0xFF737373),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -589,10 +1043,10 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
             fontSize: 12,
             fontWeight: FontWeight.w400,
             letterSpacing: -0.2,
-            color: Color(0xFF475569),
+            color: SariwaColors.inkSlateSecondary,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         child,
       ],
     );
@@ -632,7 +1086,7 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                 value: allOnPageSelected ? true : (someOnPageSelected ? null : false),
                 activeColor: SariwaColors.brandPrimary,
                 checkColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 side: WidgetStateBorderSide.resolveWith((states) => BorderSide(
                   color: states.contains(WidgetState.selected)
                       ? SariwaColors.brandPrimary
@@ -642,7 +1096,7 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                 fillColor: WidgetStateProperty.resolveWith((states) =>
                     states.contains(WidgetState.selected)
                         ? SariwaColors.brandPrimary
-                        : const Color(0xFFF8FAFC)),
+                        : SariwaColors.surfaceSlateTint),
                 onChanged: (val) {
                   setState(() {
                     if (allOnPageSelected) {
@@ -660,15 +1114,15 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
           // Selection State or Entry Counter
           if (hasSelection) ...[
             Text(
-              '${_selectedHistoryScanIds.length} of $totalItems selected',
-              style: TextStyle(
+              '${_selectedHistoryScanIds.length} selected',
+              style: const TextStyle(
                 fontFamily: AppTypography.fontFamily,
-                fontSize: isDesktop ? 13 : 11.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w400,
-                color: const Color(0xFF334155),
+                color: SariwaColors.inkSlateSecondary,
               ),
             ),
-            SizedBox(width: isDesktop ? 14 : 8),
+            SizedBox(width: isDesktop ? 16 : 8),
             TextButton(
               key: const Key('history_select_all_button'),
               onPressed: () {
@@ -693,58 +1147,53 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                 _selectedHistoryScanIds.containsAll(
                   filtered.map((s) => s.scanId).whereType<int>().toSet(),
                 )
-                    ? 'Deselect All'
-                    : 'Select All',
-                style: TextStyle(
+                    ? 'Clear'
+                    : 'All',
+                style: const TextStyle(
                   fontFamily: AppTypography.fontFamily,
-                  fontSize: isDesktop ? 12 : 11,
-                  fontWeight: FontWeight.w400,
-                  color: const Color(0xFF0F766E),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: SariwaColors.brandPrimary,
                 ),
               ),
             ),
             SizedBox(width: isDesktop ? 8 : 4),
             ElevatedButton.icon(
               key: const Key('history_bulk_delete_button'),
-              onPressed: () => _confirmBulkDelete(_selectedHistoryScanIds.toList()),
+              onPressed: () =>
+                  _confirmBulkDelete(_selectedHistoryScanIds.toList()),
               style: ElevatedButton.styleFrom(
                 backgroundColor: SariwaColors.statusSpoiled,
-                foregroundColor: Colors.white,
+                foregroundColor: SariwaColors.cardSurfaceLight,
                 padding: EdgeInsets.symmetric(
                   horizontal: isDesktop ? 16 : 12,
-                  vertical: 10,
+                  vertical: 8,
                 ),
                 minimumSize: const Size(0, 36),
                 tapTargetSize: MaterialTapTargetSize.padded,
                 elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+                shape: const StadiumBorder(),
               ),
               icon: const Icon(CupertinoIcons.trash, size: 14),
               label: Text(
-                isDesktop ? 'Delete (${_selectedHistoryScanIds.length})' : 'Delete',
-                style: TextStyle(
+                isDesktop
+                    ? 'Delete (${_selectedHistoryScanIds.length})'
+                    : 'Delete',
+                style: const TextStyle(
                   fontFamily: AppTypography.fontFamily,
-                  fontSize: isDesktop ? 12 : 11,
-                  fontWeight: FontWeight.w400,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: 'Deselect all',
-              onPressed: () => setState(() => _selectedHistoryScanIds.clear()),
-              icon: const Icon(CupertinoIcons.clear, size: 13, color: Color(0xFF64748B)),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-            ),
           ] else ...[
             Text(
-              '$totalItems matching ${totalItems == 1 ? 'entry' : 'entries'}',
+              '$totalItems ${totalItems == 1 ? 'scan' : 'scans'}',
               style: const TextStyle(
                 fontFamily: AppTypography.fontFamily,
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: FontWeight.w400,
-                color: Color(0xFF64748B),
+                color: SariwaColors.inkSlateMuted,
               ),
             ),
           ],
@@ -771,9 +1220,9 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
     required int totalPages,
     bool isDarkTheme = false,
   }) {
-    final textColor = isDarkTheme ? Colors.white70 : const Color(0xFF64748B);
-    final iconColor = isDarkTheme ? Colors.white : const Color(0xFF334155);
-    final disabledColor = isDarkTheme ? Colors.white24 : const Color(0xFFCBD5E1);
+    final textColor = isDarkTheme ? SariwaColors.textSecondaryLight : SariwaColors.inkSlateMuted;
+    final iconColor = isDarkTheme ? Colors.white : SariwaColors.inkSlateSecondary;
+    final disabledColor = isDarkTheme ? Colors.white24 : SariwaColors.lineSlate;
 
     final rangeText = totalItems == 0
         ? '0 of 0'
@@ -792,7 +1241,7 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
             color: textColor,
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 8),
         IconButton(
           tooltip: 'Previous page',
           padding: EdgeInsets.zero,
@@ -832,10 +1281,10 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.50),
+        color: SariwaColors.cardSurfaceLight.withValues(alpha: 0.50),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.80),
+          color: SariwaColors.cardSurfaceLight.withValues(alpha: 0.80),
           width: 1.0,
         ),
       ),
@@ -849,7 +1298,7 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                 style: TextStyle(
                   fontFamily: AppTypography.fontFamily,
                   fontSize: 12,
-                  color: Color(0xFF64748B),
+                  color: SariwaColors.inkSlateMuted,
                 ),
               ),
               DropdownButtonHideUnderline(
@@ -861,7 +1310,7 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                     fontFamily: AppTypography.fontFamily,
                     fontSize: 12,
                     fontWeight: FontWeight.w400,
-                    color: Color(0xFF0F172A),
+                    color: SariwaColors.inkSlate,
                   ),
                   items: const [
                     DropdownMenuItem(value: 5, child: Text('5 per page')),
@@ -900,20 +1349,20 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(14),
+        color: SariwaColors.cardSurfaceLight.withValues(alpha: 0.65),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.85),
+          color: SariwaColors.cardSurfaceLight.withValues(alpha: 0.85),
           width: 1.0,
         ),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         child: Column(
           children: [
             // Table Header matching reference enterprise UI with Checkbox column
             Container(
-              color: Colors.white.withValues(alpha: 0.45),
+              color: SariwaColors.cardSurfaceLight.withValues(alpha: 0.45),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
@@ -925,7 +1374,7 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                         tristate: true,
                         value: allOnPageSelected ? true : (someOnPageSelected ? null : false),
                         activeColor: SariwaColors.brandPrimary,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         side: WidgetStateBorderSide.resolveWith((states) => BorderSide(
                           color: states.contains(WidgetState.selected)
                               ? SariwaColors.brandPrimary
@@ -935,7 +1384,7 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                         fillColor: WidgetStateProperty.resolveWith((states) =>
                             states.contains(WidgetState.selected)
                                 ? SariwaColors.brandPrimary
-                                : const Color(0xFFF8FAFC)),
+                                : SariwaColors.surfaceSlateTint),
                         onChanged: (val) {
                           setState(() {
                             if (allOnPageSelected) {
@@ -951,13 +1400,13 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                   const Expanded(
                     flex: 3,
                     child: Text(
-                      'SPECIMEN / ID',
+                      'SCAN',
                       style: TextStyle(
                         fontFamily: AppTypography.fontFamily,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w400,
-                        letterSpacing: 0.8,
-                        color: Color(0xFF64748B),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0.6,
+                        color: SariwaColors.inkSlateMuted,
                       ),
                     ),
                   ),
@@ -967,49 +1416,48 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                       'REGION',
                       style: TextStyle(
                         fontFamily: AppTypography.fontFamily,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w400,
-                        letterSpacing: 0.8,
-                        color: Color(0xFF64748B),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0.6,
+                        color: SariwaColors.inkSlateMuted,
                       ),
                     ),
                   ),
                   const Expanded(
                     flex: 2,
                     child: Text(
-                      'INSPECTION DATE',
+                      'DATE',
                       style: TextStyle(
                         fontFamily: AppTypography.fontFamily,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w400,
-                        letterSpacing: 0.8,
-                        color: Color(0xFF64748B),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0.6,
+                        color: SariwaColors.inkSlateMuted,
                       ),
                     ),
                   ),
                   const Expanded(
                     flex: 2,
                     child: Tooltip(
-                      message:
-                          'Model prediction confidence (certainty), not a freshness percentage.',
+                      message: 'Classifier confidence score.',
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'CONFIDENCE',
+                            'SCORE',
                             style: TextStyle(
                               fontFamily: AppTypography.fontFamily,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w400,
-                              letterSpacing: 0.8,
-                              color: Color(0xFF64748B),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              letterSpacing: 0.6,
+                              color: SariwaColors.inkSlateMuted,
                             ),
                           ),
                           SizedBox(width: 4),
                           Icon(
                             CupertinoIcons.info_circle,
                             size: 13,
-                            color: Color(0xFF94A3B8),
+                            color: SariwaColors.inkSlateSubtle,
                           ),
                         ],
                       ),
@@ -1021,38 +1469,25 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                       'STATUS',
                       style: TextStyle(
                         fontFamily: AppTypography.fontFamily,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w400,
-                        letterSpacing: 0.8,
-                        color: Color(0xFF64748B),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0.6,
+                        color: SariwaColors.inkSlateMuted,
                       ),
                     ),
                   ),
-                  const SizedBox(
-                    width: 90,
-                    child: Text(
-                      'ACTIONS',
-                      textAlign: TextAlign.end,
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w400,
-                        letterSpacing: 0.8,
-                        color: Color(0xFF64748B),
-                      ),
-                    ),
-                  ),
+                  const SizedBox(width: 72),
                 ],
               ),
             ),
-            const Divider(height: 1, color: Color(0xFFE2E8F0)),
+            const Divider(height: 1, color: SariwaColors.surfaceSlateSubtle),
 
             ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: pageScans.length,
               separatorBuilder: (_, _) =>
-                  const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                  const Divider(height: 1, color: SariwaColors.surfaceSlateWash),
               itemBuilder: (context, index) {
                 final scan = pageScans[index];
                 final scanId = scan.scanId;
@@ -1080,7 +1515,7 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                                 : null,
                             value: isSelected,
                             activeColor: SariwaColors.brandPrimary,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                             side: WidgetStateBorderSide.resolveWith((states) => BorderSide(
                               color: states.contains(WidgetState.selected)
                                   ? SariwaColors.brandPrimary
@@ -1090,7 +1525,7 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                             fillColor: WidgetStateProperty.resolveWith((states) =>
                                 states.contains(WidgetState.selected)
                                     ? SariwaColors.brandPrimary
-                                    : const Color(0xFFF8FAFC)),
+                                    : SariwaColors.surfaceSlateTint),
                             onChanged: (val) {
                               if (scanId == null) return;
                               setState(() {
@@ -1106,34 +1541,20 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                       ),
                       const SizedBox(width: 8),
                       _buildScanCropThumbnail(scan),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 12),
                       Expanded(
                         flex: 3,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              scanId != null ? 'Scan #$scanId' : 'Scan',
-                              style: TextStyle(
-                                fontFamily: AppTypography.fontFamily,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w400,
-                                letterSpacing: -0.2,
-                                color: isSelected
-                                    ? SariwaColors.brandPrimary
-                                    : const Color(0xFF0F172A),
-                              ),
-                            ),
-                            const Text(
-                              'Nile Tilapia',
-                              style: TextStyle(
-                                fontFamily: AppTypography.fontFamily,
-                                fontSize: 11,
-                                letterSpacing: -0.2,
-                                color: Color(0xFF64748B),
-                              ),
-                            ),
-                          ],
+                        child: Text(
+                          _formatDesktopScanTitle(scanId),
+                          style: TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            letterSpacing: -0.2,
+                            color: isSelected
+                                ? SariwaColors.brandPrimary
+                                : SariwaColors.inkSlate,
+                          ),
                         ),
                       ),
                       Expanded(
@@ -1142,14 +1563,14 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             (scan.regionType ?? 'Eye').toLowerCase() == 'gill'
-                                ? 'Gill (Hasang)'
-                                : 'Eye (Mata)',
+                                ? 'Gill'
+                                : 'Eye',
                             style: const TextStyle(
                               fontFamily: AppTypography.fontFamily,
-                              fontSize: 13,
+                              fontSize: 14,
                               fontWeight: FontWeight.w400,
                               letterSpacing: -0.2,
-                              color: Color(0xFF334155),
+                              color: SariwaColors.inkSlateSecondary,
                             ),
                           ),
                         ),
@@ -1160,9 +1581,10 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                           _formatDateTime(scan.createdAt),
                           style: const TextStyle(
                             fontFamily: AppTypography.fontFamily,
-                            fontSize: 12.5,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w300,
                             letterSpacing: -0.2,
-                            color: Color(0xFF64748B),
+                            color: SariwaColors.inkSlateMuted,
                           ),
                         ),
                       ),
@@ -1171,16 +1593,17 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                         child: Row(
                           children: [
                             SizedBox(
-                              width: 65,
+                              width: 56,
                               child: ClipRRect(
-                                borderRadius: BorderRadius.circular(99),
+                                borderRadius: BorderRadius.circular(999),
                                 child: LinearProgressIndicator(
                                   value: scan.confidence,
-                                  backgroundColor: const Color(0xFFE2E8F0),
+                                  backgroundColor:
+                                      SariwaColors.surfaceSlateSubtle,
                                   valueColor: AlwaysStoppedAnimation(
                                     scan.isFresh
-                                        ? const Color(0xFF16A34A)
-                                        : const Color(0xFFDC2626),
+                                        ? SariwaColors.statusFresh
+                                        : SariwaColors.statusSpoiled,
                                   ),
                                   minHeight: 5,
                                 ),
@@ -1188,13 +1611,12 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              '${(scan.confidence * 100).toStringAsFixed(1)}%',
+                              '${(scan.confidence * 100).round()}%',
                               style: const TextStyle(
-                                fontFamily: AppTypography.fontFamily,
+                                fontFamily: 'Geist Mono',
                                 fontSize: 12,
                                 fontWeight: FontWeight.w400,
-                                letterSpacing: -0.2,
-                                color: Color(0xFF1E293B),
+                                color: SariwaColors.inkSlateSecondary,
                               ),
                             ),
                           ],
@@ -1208,18 +1630,38 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                         ),
                       ),
                       SizedBox(
-                        width: 90,
+                        width: 72,
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             IconButton(
                               icon: const Icon(CupertinoIcons.eye, size: 15),
                               tooltip: 'View details',
-                              color: SariwaColors.brandPrimary,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 32,
+                                minHeight: 32,
+                              ),
+                              style: ButtonStyle(
+                                foregroundColor:
+                                    WidgetStateProperty.resolveWith((states) {
+                                  if (states.contains(WidgetState.hovered)) {
+                                    return const Color(0xFF111111);
+                                  }
+                                  return const Color(0xFF525252);
+                                }),
+                                overlayColor: WidgetStatePropertyAll(
+                                  Colors.black.withValues(alpha: 0.04),
+                                ),
+                              ),
                               onPressed: () =>
                                   InspectionDetailsModal.show(context, scan),
                             ),
-                            _buildRowActionMenu(scan, scanId, widget.controller),
+                            _buildRowActionMenu(
+                              scan,
+                              scanId,
+                              widget.controller,
+                            ),
                           ],
                         ),
                       ),
@@ -1234,157 +1676,408 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
     );
   }
 
+  /// Compact 4-metric white summary strip for mobile (`< md`)
+  Widget _buildMobileSummaryStrip(List<ClassificationResult> scans) {
+    final total = scans.length;
+    final fresh = scans.where((s) => s.isFresh).length;
+    final notFresh = scans.where((s) => s.isNotFresh).length;
+    final avgConf = total == 0
+        ? 0
+        : ((scans.fold<double>(0.0, (sum, s) => sum + s.confidence) / total) *
+                100)
+            .round();
+
+    Widget metricCell({
+      required String label,
+      required String value,
+      Color valueColor = const Color(0xFF111111),
+    }) {
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Geist Mono',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.3,
+                  color: valueColor,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w400,
+                  color: Color(0xFF737373),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            metricCell(label: 'Total', value: '$total'),
+            const VerticalDivider(
+              width: 1,
+              thickness: 1,
+              indent: 10,
+              endIndent: 10,
+              color: Color(0xFFE5E5E7),
+            ),
+            metricCell(
+              label: 'Fresh',
+              value: '$fresh',
+              valueColor: SariwaColors.brandPrimary,
+            ),
+            const VerticalDivider(
+              width: 1,
+              thickness: 1,
+              indent: 10,
+              endIndent: 10,
+              color: Color(0xFFE5E5E7),
+            ),
+            metricCell(
+              label: 'Not Fresh',
+              value: '$notFresh',
+              valueColor: notFresh > 0
+                  ? const Color(0xFFDC2626)
+                  : const Color(0xFF111111),
+            ),
+            const VerticalDivider(
+              width: 1,
+              thickness: 1,
+              indent: 10,
+              endIndent: 10,
+              color: Color(0xFFE5E5E7),
+            ),
+            metricCell(label: 'Avg. Conf', value: '$avgConf%'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Minimal header bar above the mobile history list; checkboxes remain hidden until Select or long-press
+  Widget _buildMobileListHeader(List<ClassificationResult> filtered) {
+    final total = filtered.length;
+    final allIds = filtered.map((s) => s.scanId).whereType<int>().toSet();
+    final hasSelection = _selectedHistoryScanIds.isNotEmpty;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          if (_isMobileSelectionMode && hasSelection) ...[
+            Text(
+              '${_selectedHistoryScanIds.length} selected',
+              style: const TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF111111),
+              ),
+            ),
+            const SizedBox(width: 10),
+            TextButton(
+              key: const Key('history_select_all_button'),
+              onPressed: () {
+                setState(() {
+                  if (_selectedHistoryScanIds.containsAll(allIds)) {
+                    _selectedHistoryScanIds.clear();
+                  } else {
+                    _selectedHistoryScanIds.addAll(allIds);
+                  }
+                });
+              },
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF111111),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                _selectedHistoryScanIds.containsAll(allIds) ? 'Clear' : 'All',
+                style: const TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            ElevatedButton.icon(
+              key: const Key('history_bulk_delete_button'),
+              onPressed: () =>
+                  _confirmBulkDelete(_selectedHistoryScanIds.toList()),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFDC2626),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                minimumSize: const Size(0, 30),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: const StadiumBorder(),
+              ),
+              icon: const Icon(CupertinoIcons.trash, size: 13),
+              label: const Text(
+                'Delete',
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ] else
+            Text(
+              '$total ${total == 1 ? 'scan' : 'scans'}',
+              style: const TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF737373),
+              ),
+            ),
+          const Spacer(),
+          TextButton(
+            key: const Key('history_toggle_selection_mode_button'),
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              setState(() {
+                _isMobileSelectionMode = !_isMobileSelectionMode;
+                if (!_isMobileSelectionMode) {
+                  _selectedHistoryScanIds.clear();
+                }
+              });
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFF111111),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              _isMobileSelectionMode ? 'Done' : 'Select',
+              style: const TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildMobileHistoryList(List<ClassificationResult> scans) {
     return ListView.separated(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: scans.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      separatorBuilder: (_, _) => const Divider(
+        height: 1,
+        indent: 64,
+        color: Color(0xFFF0F0F2),
+      ),
       itemBuilder: (context, index) {
         final scan = scans[index];
         final scanId = scan.scanId;
         final isSelected =
             scanId != null && _selectedHistoryScanIds.contains(scanId);
+        final pct = '${(scan.confidence * 100).round()}%';
+        final statusColor =
+            scan.isFresh ? SariwaColors.brandPrimary : const Color(0xFFDC2626);
 
-        final card = Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? SariwaColors.brandPrimary.withValues(alpha: 0.08)
-                : Colors.white.withValues(alpha: 0.70),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isSelected
-                  ? SariwaColors.brandPrimary
-                  : Colors.white.withValues(alpha: 0.85),
-              width: isSelected ? 1.5 : 1.0,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF0F172A).withValues(alpha: 0.03),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        void toggleSelection() {
+          if (scanId == null) return;
+          HapticFeedback.selectionClick();
+          setState(() {
+            if (_selectedHistoryScanIds.contains(scanId)) {
+              _selectedHistoryScanIds.remove(scanId);
+            } else {
+              _selectedHistoryScanIds.add(scanId);
+            }
+          });
+        }
+
+        final row = Material(
+          color: isSelected ? const Color(0xFFF5F5F7) : Colors.transparent,
+          child: InkWell(
+            hoverColor: const Color(0xFFF5F5F7),
+            splashColor: Colors.black.withValues(alpha: 0.04),
+            highlightColor: const Color(0xFFF5F5F7),
+            onTap: () {
+              if (_isMobileSelectionMode) {
+                toggleSelection();
+                return;
+              }
+              InspectionDetailsModal.show(
+                context,
+                scan,
+                onDelete: scanId != null
+                    ? () => _confirmDelete(scanId, scan: scan)
+                    : null,
+              );
+            },
+            onLongPress: scanId == null
+                ? null
+                : () {
+                    HapticFeedback.mediumImpact();
+                    setState(() {
+                      _isMobileSelectionMode = true;
+                      _selectedHistoryScanIds.add(scanId);
+                    });
+                  },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Checkbox ready to check immediately
-                      Transform.scale(
-                        scale: 0.90,
+                  if (_isMobileSelectionMode) ...[
+                    SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: Transform.scale(
+                        scale: 0.88,
                         child: Checkbox(
                           key: scanId != null
                               ? Key('history_item_checkbox_$scanId')
                               : null,
                           value: isSelected,
-                          activeColor: SariwaColors.brandPrimary,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
-                          side: WidgetStateBorderSide.resolveWith((states) => BorderSide(
-                            color: states.contains(WidgetState.selected)
-                                ? SariwaColors.brandPrimary
-                                : const Color(0xFF8FA6BF),
-                            width: 1.2,
-                          )),
-                          fillColor: WidgetStateProperty.resolveWith((states) =>
-                              states.contains(WidgetState.selected)
-                                  ? SariwaColors.brandPrimary
-                                  : const Color(0xFFF8FAFC)),
-                          onChanged: (val) {
-                            if (scanId == null) return;
-                            setState(() {
-                              if (val == true) {
-                                _selectedHistoryScanIds.add(scanId);
-                              } else {
-                                _selectedHistoryScanIds.remove(scanId);
-                              }
-                            });
-                          },
+                          activeColor: const Color(0xFF111111),
+                          checkColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          side: WidgetStateBorderSide.resolveWith(
+                            (states) => BorderSide(
+                              color: states.contains(WidgetState.selected)
+                                  ? const Color(0xFF111111)
+                                  : Colors.black.withValues(alpha: 0.22),
+                              width: 1.2,
+                            ),
+                          ),
+                          fillColor: WidgetStateProperty.resolveWith(
+                            (states) => states.contains(WidgetState.selected)
+                                ? const Color(0xFF111111)
+                                : Colors.white,
+                          ),
+                          onChanged: (_) => toggleSelection(),
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      _buildScanCropThumbnail(scan),
-                      const SizedBox(width: 8),
-                      _buildReferenceStatusPill(scan.isFresh),
-                    ],
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  // Column 1: Thumbnail
+                  ScanThumbnail(
+                    scan: scan,
+                    size: 40,
+                    borderRadius: 8,
+                    iconSize: 16,
                   ),
-                  Row(
+                  const SizedBox(width: 12),
+                  // Column 2: Title + Date
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _formatMobileScanTitle(scan),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.2,
+                            color: Color(0xFF111111),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          _formatDateTime(scan.createdAt),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w400,
+                            color: Color(0xFF737373),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  // Column 3: Borderless "• Fresh" + Score %
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      IconButton(
-                        icon: const Icon(CupertinoIcons.eye, size: 16),
-                        tooltip: 'View details',
-                        color: SariwaColors.brandPrimary,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                        onPressed: () =>
-                            InspectionDetailsModal.show(context, scan),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: statusColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            scan.isFresh ? 'Fresh' : 'Not Fresh',
+                            style: TextStyle(
+                              fontFamily: AppTypography.fontFamily,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: statusColor,
+                            ),
+                          ),
+                        ],
                       ),
-                      _buildRowActionMenu(scan, scanId, widget.controller),
+                      const SizedBox(height: 3),
+                      Text(
+                        pct,
+                        style: const TextStyle(
+                          fontFamily: 'Geist Mono',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF737373),
+                        ),
+                      ),
                     ],
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                scanId != null ? 'Scan #$scanId' : 'Scan',
-                style: const TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w400,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${(scan.regionType ?? 'Eye').toUpperCase()} • ${_formatDateTime(scan.createdAt)}',
-                style: const TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: 12,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
-                      child: LinearProgressIndicator(
-                        value: scan.confidence,
-                        backgroundColor: const Color(0xFFE2E8F0),
-                        valueColor: AlwaysStoppedAnimation(
-                          scan.isFresh
-                              ? const Color(0xFF16A34A)
-                              : const Color(0xFFDC2626),
-                        ),
-                        minHeight: 6,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    '${(scan.confidence * 100).toStringAsFixed(1)}% Certainty',
-                    style: const TextStyle(
-                      fontFamily: AppTypography.fontFamily,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w400,
-                      color: Color(0xFF334155),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         );
 
-        if (scanId == null) return card;
+        if (scanId == null || _isMobileSelectionMode) return row;
 
         return Dismissible(
           key: ValueKey('mobile_history_dismiss_$scanId'),
@@ -1392,22 +2085,23 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
           background: Container(
             alignment: Alignment.centerRight,
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            decoration: BoxDecoration(
-              color: const Color(0xFFDC2626),
-              borderRadius: BorderRadius.circular(14),
-            ),
+            color: const Color(0xFFDC2626),
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(CupertinoIcons.trash, color: Colors.white, size: 18),
-                SizedBox(width: 6),
+                Icon(
+                  CupertinoIcons.trash,
+                  color: Colors.white,
+                  size: 18,
+                ),
+                SizedBox(width: 8),
                 Text(
                   'Delete',
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
                     color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    fontSize: 14,
                   ),
                 ),
               ],
@@ -1415,66 +2109,34 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
           ),
           confirmDismiss: (_) async {
             HapticFeedback.mediumImpact();
-            _confirmDelete(scanId);
+            _confirmDelete(scanId, scan: scan);
             return false;
           },
-          child: card,
+          child: row,
         );
       },
     );
   }
 
   Widget _buildScanCropThumbnail(ClassificationResult scan) {
-    final rawUrl = scan.imageUrl?.trim();
-    final resolvedUrl = (rawUrl == null || rawUrl.isEmpty)
-        ? null
-        : (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
-            ? rawUrl
-            : '${AppConfig.apiBaseUrl}${rawUrl.startsWith('/') ? '' : '/'}$rawUrl');
-
-    final ringColor =
-        scan.isFresh ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
-
-    return Container(
-      width: 36,
-      height: 36,
-      padding: const EdgeInsets.all(1.5),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: ringColor.withValues(alpha: 0.75), width: 1.5),
-        color: Colors.white,
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: resolvedUrl != null
-            ? Image.network(
-                resolvedUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const Icon(
-                  CupertinoIcons.eye,
-                  size: 15,
-                  color: Color(0xFF94A3B8),
-                ),
-              )
-            : const Icon(
-                CupertinoIcons.eye,
-                size: 15,
-                color: Color(0xFF94A3B8),
-              ),
-      ),
+    return ScanThumbnail(
+      scan: scan,
+      size: 36,
+      borderRadius: 8,
+      iconSize: 15,
     );
   }
 
   Widget _buildReferenceStatusPill(bool isFresh) {
-    final dotColor = isFresh ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
-    final bgColor = isFresh ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2);
-    final textColor = isFresh ? const Color(0xFF15803D) : const Color(0xFFB91C1C);
+    final dotColor = isFresh ? SariwaColors.statusFresh : SariwaColors.statusSpoiled;
+    final bgColor = isFresh ? SariwaColors.freshTrack : SariwaColors.notFreshTrack;
+    final textColor = isFresh ? SariwaColors.freshText : SariwaColors.notFreshText;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(99),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1487,7 +2149,7 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
               shape: BoxShape.circle,
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Text(
             isFresh ? 'Fresh' : 'Not Fresh',
             style: TextStyle(
@@ -1509,21 +2171,23 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
     ClassificationController controller,
   ) {
     return PopupMenuButton<String>(
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
       icon: const Icon(
         Icons.more_vert,
-        size: 19,
-        color: Color(0xFF64748B),
+        size: 18,
+        color: SariwaColors.inkSlateMuted,
       ),
       tooltip: 'Actions',
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         side: const BorderSide(color: Color(0xFFDCE8E5)),
       ),
       onSelected: (action) {
         if (action == 'view') {
           InspectionDetailsModal.show(context, scan);
         } else if (action == 'delete' && scanId != null) {
-          _confirmDelete(scanId);
+          _confirmDelete(scanId, scan: scan);
         }
       },
       itemBuilder: (ctx) => [
@@ -1531,8 +2195,8 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
           value: 'view',
           child: Row(
             children: [
-              Icon(CupertinoIcons.eye, size: 16, color: Color(0xFF475569)),
-              SizedBox(width: 10),
+              Icon(CupertinoIcons.eye, size: 16, color: SariwaColors.inkSlateSecondary),
+              SizedBox(width: 12),
               Text('View details'),
             ],
           ),
@@ -1542,7 +2206,7 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
           child: Row(
             children: [
               Icon(CupertinoIcons.trash, size: 16, color: SariwaColors.notFreshPrimary),
-              SizedBox(width: 10),
+              SizedBox(width: 12),
               Text(
                 'Delete scan',
                 style: TextStyle(color: SariwaColors.notFreshPrimary),
@@ -1562,30 +2226,27 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
     String emptySubtitle;
 
     if (!hasAnyHistory) {
-      emptyTitle = 'No classification history';
-      emptySubtitle =
-          'Upload a Tilapia photo to start building your permanent quality log.';
+      emptyTitle = 'No scans yet';
+      emptySubtitle = 'Snap or upload a photo to start your scan log.';
     } else if (activeFilter == 'Fresh') {
-      emptyTitle = 'No Fresh results';
-      emptySubtitle =
-          'No scans classified as Fresh were found in your audit history.';
+      emptyTitle = 'No Fresh scans';
+      emptySubtitle = 'No Fresh scans match the current filter.';
     } else if (activeFilter == 'Not Fresh') {
-      emptyTitle = 'No Not Fresh results';
-      emptySubtitle =
-          'No scans classified as Not Fresh were found in your audit history.';
+      emptyTitle = 'No Not Fresh scans';
+      emptySubtitle = 'No Not Fresh scans match the current filter.';
     } else {
-      emptyTitle = 'No matching records';
-      emptySubtitle = 'Adjust your selected filter to view recorded scans.';
+      emptyTitle = 'No matches';
+      emptySubtitle = 'Try clearing your search or filter.';
     }
 
     return Container(
       key: const Key('empty_history_state'),
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 38, horizontal: 20),
+      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SariwaColors.surfaceSlateTint,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 0.8),
+        border: Border.all(color: SariwaColors.surfaceSlateSubtle, width: 0.8),
       ),
       child: Column(
         children: [
@@ -1598,17 +2259,17 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
               color: SariwaColors.textMutedDark,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Text(
             emptyTitle,
             style: const TextStyle(
-              fontSize: 15,
+              fontSize: 16,
               fontWeight: FontWeight.w400,
               letterSpacing: AppTypography.defaultLetterSpacing,
               color: SariwaColors.textPrimaryDark,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             emptySubtitle,
             style: const TextStyle(
@@ -1623,10 +2284,11 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
     );
   }
 
-  void _confirmDelete(int scanId) async {
+  void _confirmDelete(int scanId, {ClassificationResult? scan}) async {
     final confirmed = await HistoryDeleteDialog.showSingle(
       context: context,
       scanId: scanId,
+      scan: scan,
     );
     if (confirmed == true) {
       setState(() {
@@ -1652,7 +2314,7 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
   Widget _buildSimpleFooter() {
     return Center(
       child: Text(
-        '© ${DateTime.now().year} SariwaBa — Fish Freshness Classification. All rights reserved.',
+        '© ${DateTime.now().year} SariwaBa',
         style: const TextStyle(
           fontSize: 12,
           letterSpacing: AppTypography.defaultLetterSpacing,

@@ -1,20 +1,24 @@
-import 'dart:ui' as ui;
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import '../../../controllers/classification/classification_controller.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../../constants/theme/app_colors.dart';
 import '../../../constants/theme/app_typography.dart';
+import '../../../controllers/classification/classification_controller.dart';
+import '../../../models/auth/user_model.dart';
+import '../../../models/classification/classification_result.dart';
 import '../../../widgets/common/staggered_reveal.dart';
-import '../../../widgets/dashboard/audit_history_card.dart';
+import '../../../widgets/common/user_avatar.dart';
 import '../../../widgets/dashboard/current_scan_panel.dart';
-import '../../../widgets/dashboard/dashboard_atmospheric_banner.dart';
-import '../../../widgets/dashboard/dashboard_notification_banner.dart';
+import '../../../widgets/dashboard/frosted_glass_card.dart';
+import '../../../widgets/dashboard/inspection_details_modal.dart';
+import '../../../widgets/dashboard/scan_thumbnail.dart';
 import '../../../widgets/dashboard/scanner_workstation_card.dart';
 
-/// Main Inspection Workstation section:
-/// - Wide: Left column (Scanner + Audit History), Right column (Current-Scan Panel: Detected Eyes + Result)
-/// - Narrow: Scanner -> Current-Scan Panel -> Audit History
+/// Main Inspection Workstation section (Option A: Split Workbench + Recent Activity):
+/// - Desktop (`>= 900px`): 12-column split (7 cols Scanner | 5 cols Current Scan + Recent Scans)
+/// - Mobile (`< 900px`): Scanner -> Result (if photo selected) or Recent Scans (when empty), `pb-28` clearance
 class InspectionWorkspaceSection extends StatelessWidget {
   final dynamic user;
   final bool isGuestUser;
@@ -27,7 +31,10 @@ class InspectionWorkspaceSection extends StatelessWidget {
   final VoidCallback onOpenCropModal;
   final VoidCallback? onViewMore;
   final VoidCallback? onViewAnalytics;
+  final VoidCallback? onOpenSettings;
+  final VoidCallback? onOpenGuide;
   final ScrollController? scrollController;
+  final Future<bool> Function(ImageSource source)? onRequestPermission;
 
   const InspectionWorkspaceSection({
     super.key,
@@ -42,112 +49,161 @@ class InspectionWorkspaceSection extends StatelessWidget {
     required this.onOpenCropModal,
     this.onViewMore,
     this.onViewAnalytics,
+    this.onOpenSettings,
+    this.onOpenGuide,
     this.scrollController,
+    this.onRequestPermission,
   });
+
+  static const Color _inkPrimary = Color(0xFF111111);
+  static const Color _inkMuted = Color(0xFF737373);
+  static const Color _divider = Color(0x12171717);
 
   @override
   Widget build(BuildContext context) {
-    final totalScans = classState.history.length;
-    final freshScans = classState.history.where((s) => s.isFresh).length;
-    final notFreshScans = totalScans - freshScans;
+    final hideBottomNav = !isDesktop && classState.hasSelectedImage;
 
-    return RefreshIndicator.adaptive(
-      color: SariwaColors.brandPrimary,
-      onRefresh: () async {
-        HapticFeedback.lightImpact();
-        await classController.loadHistory();
-      },
-      child: SingleChildScrollView(
-        controller: scrollController,
-        physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
-        ),
-        padding: EdgeInsets.symmetric(
-          horizontal: isDesktop ? 36 : 16,
-          vertical: isDesktop ? 22 : 16,
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1320),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (isDesktop) ...[
-                  StaggeredReveal(
-                    staggerIndex: 0,
-                    child: _buildDashboardHeader(context),
-                  ),
-                  const SizedBox(height: 18),
-                ],
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final isWide = constraints.maxWidth >= 900;
+    return SafeArea(
+      top: !isDesktop,
+      bottom: false,
+      child: RefreshIndicator.adaptive(
+        color: _inkPrimary,
+        onRefresh: () async {
+          HapticFeedback.lightImpact();
+          await classController.loadHistory();
+        },
+        child: SingleChildScrollView(
+          controller: scrollController,
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            isDesktop ? 32 : 0,
+            isDesktop ? 40 : 0,
+            isDesktop ? 32 : 0,
+            isDesktop ? 32 : (hideBottomNav ? 32 : 128),
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1320),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (isDesktop) ...[
+                    StaggeredReveal(
+                      staggerIndex: 0,
+                      child: _buildDesktopHeader(context),
+                    ),
+                    const SizedBox(height: 20),
+                  ] else
+                    StaggeredReveal(
+                      staggerIndex: 0,
+                      child: _buildMobileHeader(),
+                    ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isDesktop ? 0 : 16,
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isWide = constraints.maxWidth >= 900;
 
-                    if (isWide) {
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            flex: 7,
-                            child: StaggeredReveal(
-                              staggerIndex: 1,
+                        if (isWide) {
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 7,
+                                child: StaggeredReveal(
+                                  staggerIndex: 1,
+                                  child: ScannerWorkstationCard(
+                                    state: classState,
+                                    controller: classController,
+                                    isCropModalOpen: isModalEffectivelyOpen,
+                                    onOpenCropModal: onOpenCropModal,
+                                    onRequestPermission: onRequestPermission,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 24),
+                              Expanded(
+                                flex: 5,
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    StaggeredReveal(
+                                      staggerIndex: 2,
+                                      child: CurrentScanPanel(
+                                        state: classState,
+                                        controller: classController,
+                                        isWide: true,
+                                        onAdjustCrop: onOpenCropModal,
+                                        onViewHistory: onViewMore,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 20),
+                                    StaggeredReveal(
+                                      staggerIndex: 3,
+                                      child: _buildRecentScansCard(
+                                        context,
+                                        maxItems: 3,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        }
+
+                        // Mobile / Narrow workspace:
+                        // Hide empty CurrentScanPanel when no photo is selected and show Recent Scans instead.
+                        final hasActiveScan = classState.hasSelectedImage ||
+                            classState.batchScans.isNotEmpty;
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            StaggeredReveal(
+                              staggerIndex: 0,
                               child: ScannerWorkstationCard(
                                 state: classState,
                                 controller: classController,
                                 isCropModalOpen: isModalEffectivelyOpen,
                                 onOpenCropModal: onOpenCropModal,
+                                onRequestPermission: onRequestPermission,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 24),
-                          Expanded(
-                            flex: 5,
-                            child: StaggeredReveal(
-                              staggerIndex: 2,
-                              child: CurrentScanPanel(
-                                state: classState,
-                                controller: classController,
-                                isWide: true,
-                                onAdjustCrop: onOpenCropModal,
-                                onViewHistory: onViewMore,
+                            const SizedBox(height: 16),
+                            if (hasActiveScan)
+                              StaggeredReveal(
+                                staggerIndex: 1,
+                                child: CurrentScanPanel(
+                                  state: classState,
+                                  controller: classController,
+                                  isWide: false,
+                                  onAdjustCrop: onOpenCropModal,
+                                  onViewHistory: onViewMore,
+                                ),
+                              )
+                            else
+                              StaggeredReveal(
+                                staggerIndex: 1,
+                                child: _buildRecentScansCard(
+                                  context,
+                                  maxItems: 3,
+                                ),
                               ),
-                            ),
-                          ),
-                        ],
-                      );
-                    }
-
-                    // Narrow workspace: Scanner -> Current-Scan Panel
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        StaggeredReveal(
-                          staggerIndex: 0,
-                          child: ScannerWorkstationCard(
-                            state: classState,
-                            controller: classController,
-                            isCropModalOpen: isModalEffectivelyOpen,
-                            onOpenCropModal: onOpenCropModal,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        StaggeredReveal(
-                          staggerIndex: 1,
-                          child: CurrentScanPanel(
-                            state: classState,
-                            controller: classController,
-                            isWide: false,
-                            onAdjustCrop: onOpenCropModal,
-                            onViewHistory: onViewMore,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 32),
-                _buildSimpleFooter(),
-              ],
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  _buildSimpleFooter(),
+                ],
+              ),
             ),
           ),
         ),
@@ -155,110 +211,124 @@ class InspectionWorkspaceSection extends StatelessWidget {
     );
   }
 
-  Widget _buildCompactAtmosphericHeader({
-    required int totalScans,
-    required int freshScans,
-    required int notFreshScans,
-  }) {
-    return DashboardAtmosphericBanner(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-      content: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
+  /// Unified iOS Large Title + Utility Row header for Mobile Inspect
+  Widget _buildMobileHeader() {
+    final typedUser = user is UserModel ? user as UserModel : null;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+          SizedBox(
+            height: 36,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  'Freshness Inspection',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: AppTypography.defaultLetterSpacing,
-                    color: Colors.white,
-                  ),
+                // Left: borderless status indicator
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isGuestUser
+                            ? _inkMuted
+                            : SariwaColors.brandPrimary,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isGuestUser ? 'Guest Mode' : 'Synced',
+                      style: const TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: _inkMuted,
+                      ),
+                    ),
+                  ],
                 ),
-                SizedBox(height: 2),
-                Text(
-                  'Inspect close-up eyes, exposed gills, or whole Tilapia photos.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    letterSpacing: AppTypography.defaultLetterSpacing,
-                    color: Color(0xFFD1FAF4),
-                  ),
-                  overflow: TextOverflow.ellipsis,
+                // Right: Help/Guide (?) + Account Avatar (36x36 white circles, 8px gap)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (onOpenGuide != null) ...[
+                      Semantics(
+                        button: true,
+                        label: 'Freshness Guide',
+                        child: Tooltip(
+                          message: 'Freshness Guide',
+                          child: Material(
+                            color: Colors.white,
+                            shape: CircleBorder(
+                              side: BorderSide(
+                                color: Colors.black.withValues(alpha: 0.08),
+                              ),
+                            ),
+                            child: InkWell(
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                onOpenGuide!();
+                              },
+                              customBorder: const CircleBorder(),
+                              child: const SizedBox(
+                                width: 36,
+                                height: 36,
+                                child: Icon(
+                                  CupertinoIcons.question,
+                                  size: 16,
+                                  color: _inkPrimary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Semantics(
+                      button: true,
+                      label: 'Account settings',
+                      child: Material(
+                        color: Colors.white,
+                        shape: CircleBorder(
+                          side: BorderSide(
+                            color: Colors.black.withValues(alpha: 0.08),
+                          ),
+                        ),
+                        child: InkWell(
+                          onTap: onOpenSettings,
+                          customBorder: const CircleBorder(),
+                          child: SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: ClipOval(
+                              child: UserAvatar(user: typedUser, radius: 18),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 16),
-          MouseRegion(
-            cursor: onViewAnalytics != null
-                ? SystemMouseCursors.click
-                : SystemMouseCursors.basic,
-            child: GestureDetector(
-              onTap: onViewAnalytics,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(99),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.28),
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '$totalScans scans',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const Text(
-                      '  ·  ',
-                      style: TextStyle(color: Color(0x99FFFFFF)),
-                    ),
-                    Text(
-                      '$freshScans Fresh',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF6EE7B7),
-                      ),
-                    ),
-                    const Text(
-                      '  ·  ',
-                      style: TextStyle(color: Color(0x99FFFFFF)),
-                    ),
-                    Text(
-                      '$notFreshScans Not Fresh',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFFFCA5A5),
-                      ),
-                    ),
-                    if (onViewAnalytics != null) ...[
-                      const SizedBox(width: 6),
-                      const Icon(
-                        CupertinoIcons.chevron_right,
-                        size: 13,
-                        color: Color(0xFFD1FAF4),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+          const SizedBox(height: 12),
+          const Text(
+            'Inspect',
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: 28,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.6,
+              height: 1.15,
+              color: _inkPrimary,
             ),
           ),
         ],
@@ -266,11 +336,8 @@ class InspectionWorkspaceSection extends StatelessWidget {
     );
   }
 
-  Widget _buildDashboardHeader(BuildContext context) {
-    final name = (user != null && user.displayName != null && user.displayName.toString().isNotEmpty)
-        ? user.displayName.toString().split(' ').first
-        : (isGuestUser ? 'Guest Evaluator' : 'Inspector');
-
+  /// Desktop header: `Freshness Inspection` + borderless status dot + crisp white CTA
+  Widget _buildDesktopHeader(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isCompact = constraints.maxWidth < 640;
@@ -278,209 +345,233 @@ class InspectionWorkspaceSection extends StatelessWidget {
         final headerInfo = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 3.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE6F6F4),
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(
-                      color: const Color(0xFFBBE5DF),
-                      width: 1.0,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: SariwaColors.brandPrimary,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        isGuestUser
-                            ? 'Guest Evaluation Mode'
-                            : 'Account Synced',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: AppTypography.defaultLetterSpacing,
-                          color: Color(0xFF0F766E),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
             Text(
-              'Welcome back, $name!',
-              style: AppTypography.displayLarge.copyWith(
-                color: Colors.white,
-                fontSize: isCompact ? 23 : 28,
-                fontWeight: FontWeight.w500, // Medium
-                letterSpacing: AppTypography.defaultLetterSpacing,
+              'Freshness Inspection',
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                color: _inkPrimary,
+                fontSize: isCompact ? 22 : 28,
+                fontWeight: FontWeight.w700,
+                letterSpacing: isCompact ? -0.55 : -0.7,
               ),
             ),
             const SizedBox(height: 4),
-            Text(
-              'Upload a Tilapia photo, frame the eye or exposed gill, and check its freshness in seconds.',
-              style: AppTypography.bodyMedium.copyWith(
-                color: const Color(0xFFD1FAF4),
-                fontSize: 13.5,
-                letterSpacing: AppTypography.defaultLetterSpacing,
+            const Text(
+              'Snap or upload an eye, gill, or whole fish photo.',
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                color: _inkMuted,
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
               ),
             ),
           ],
         );
 
-        final actionsRow = Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            _buildCircularHeaderIconButton(
-              icon: CupertinoIcons.question,
-              tooltip:
-                  'Eye is selected by default. Hover over an uploaded photo for framing guidance.',
-              isDark: true,
-              onTap: () {},
-            ),
-            if (isGuestUser)
-              OutlinedButton.icon(
+        final actionButton = isGuestUser
+            ? OutlinedButton.icon(
                 onPressed: onConnectGoogle,
                 icon: const Icon(
                   CupertinoIcons.person_badge_plus,
                   size: 15,
-                  color: SariwaColors.brandPrimary,
+                  color: _inkPrimary,
                 ),
-                label: const Text('Connect with Google'),
+                label: const Text('Sign In'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: SariwaColors.brandPrimary,
-                  side: const BorderSide(
-                    color: Color(0xFFBBE5DF),
-                    width: 1.0,
-                  ),
-                  backgroundColor: const Color(0xFFE6F6F4),
+                  foregroundColor: _inkPrimary,
+                  side: const BorderSide(color: Color(0x1A171717), width: 1.0),
+                  backgroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
+                    horizontal: 16,
+                    vertical: 12,
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(99),
-                  ),
+                  shape: const StadiumBorder(),
                 ),
               )
-            else
-              OutlinedButton.icon(
+            : OutlinedButton.icon(
                 onPressed: () => classController.loadHistory(),
                 icon: const Icon(
                   CupertinoIcons.refresh,
                   size: 14,
-                  color: SariwaColors.brandPrimary,
+                  color: _inkPrimary,
                 ),
-                label: const Text('Sync History'),
+                label: const Text('Refresh'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: SariwaColors.brandPrimary,
-                  side: const BorderSide(color: Color(0xFFBBE5DF), width: 1.0),
-                  backgroundColor: const Color(0xFFE6F6F4),
+                  foregroundColor: _inkPrimary,
+                  side: const BorderSide(color: Color(0x1A171717), width: 1.0),
+                  backgroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
+                    horizontal: 16,
+                    vertical: 12,
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(99),
-                  ),
+                  shape: const StadiumBorder(),
                 ),
-              ),
-          ],
-        );
+              );
 
-        final Widget innerContent;
-        if (isCompact) {
-          innerContent = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [headerInfo, const SizedBox(height: 12), actionsRow],
-          );
-        } else {
-          innerContent = Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: headerInfo),
-              const SizedBox(width: 16),
-              actionsRow,
-            ],
-          );
-        }
-
-        return DashboardAtmosphericBanner(
-          content: innerContent,
-          padding: EdgeInsets.symmetric(
-            horizontal: isCompact ? 20 : 28,
-            vertical: isCompact ? 20 : 24,
-          ),
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: isCompact
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    headerInfo,
+                    const SizedBox(height: 12),
+                    actionButton,
+                  ],
+                )
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(child: headerInfo),
+                    const SizedBox(width: 16),
+                    actionButton,
+                  ],
+                ),
         );
       },
     );
   }
 
-  Widget _buildCircularHeaderIconButton({
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onTap,
-    bool isDark = false,
-  }) {
-    return Tooltip(
-      message: tooltip,
-      child: ClipOval(
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4),
-          child: Material(
-            color: isDark ? const Color(0x24FFFFFF) : Colors.white,
-            child: InkWell(
-              onTap: onTap,
-              customBorder: const CircleBorder(),
-              splashColor: const Color(0x2014B8A6),
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isDark
-                        ? const Color(0x33CCEAE6)
-                        : const Color(0xFFE2E8F0),
-                    width: 1.0,
-                  ),
-                  boxShadow: isDark
-                      ? null
-                      : const [
-                          BoxShadow(
-                            color: Color(0x0A0F172A),
-                            blurRadius: 6,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                ),
-                child: Icon(
-                  icon,
-                  size: 16,
-                  color: isDark ? Colors.white : const Color(0xFF475569),
+  /// Compact white Recent Scans card (last 3 scans + `View all →` link to History)
+  Widget _buildRecentScansCard(BuildContext context, {required int maxItems}) {
+    final recent = classState.history.take(maxItems).toList();
+
+    return FrostedGlassCard(
+      padding: const EdgeInsets.all(20),
+      borderRadius: 16,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Recent Scans',
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.15,
+                  color: _inkPrimary,
                 ),
               ),
+              if (onViewMore != null)
+                TextButton(
+                  onPressed: onViewMore,
+                  style: TextButton.styleFrom(
+                    foregroundColor: _inkPrimary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: const TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  child: const Text('View all →'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (recent.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'No scans yet. Upload a photo or try a sample to see your latest readings here.',
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: 13,
+                  height: 1.5,
+                  color: _inkMuted,
+                ),
+              ),
+            )
+          else
+            for (var i = 0; i < recent.length; i++) ...[
+              _buildRecentScanRow(context, recent[i]),
+              if (i < recent.length - 1)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  child: Divider(height: 1, color: _divider),
+                ),
+            ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecentScanRow(BuildContext context, ClassificationResult scan) {
+    final region = (scan.regionType ?? 'Eye').toLowerCase() == 'gill'
+        ? 'Gill Scan'
+        : 'Eye Scan';
+    final isFresh = scan.isFresh;
+    final statusColor =
+        isFresh ? SariwaColors.brandPrimary : SariwaColors.statusSpoiled;
+
+    return InkWell(
+      onTap: () => InspectionDetailsModal.show(context, scan),
+      borderRadius: BorderRadius.circular(10),
+      child: Row(
+        children: [
+          ScanThumbnail(scan: scan, size: 40, borderRadius: 8, iconSize: 16),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      region,
+                      style: const TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: _inkPrimary,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '· ${scan.label}',
+                      style: TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: statusColor,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  InspectionDetailsModal.formatDateTime(scan.createdAt),
+                  style: const TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: 11,
+                    color: _inkMuted,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
           ),
-        ),
+          const SizedBox(width: 8),
+          Text(
+            scan.formattedConfidence,
+            style: const TextStyle(
+              fontFamily: 'Geist Mono',
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: _inkPrimary,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -488,11 +579,11 @@ class InspectionWorkspaceSection extends StatelessWidget {
   Widget _buildSimpleFooter() {
     return Center(
       child: Text(
-        '© ${DateTime.now().year} SariwaBa — Fish Freshness Classification. All rights reserved.',
+        '© ${DateTime.now().year} SariwaBa',
         style: const TextStyle(
           fontSize: 12,
           letterSpacing: AppTypography.defaultLetterSpacing,
-          color: SariwaColors.textMutedDark,
+          color: _inkMuted,
         ),
       ),
     );

@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../constants/theme/app_colors.dart';
@@ -43,42 +42,22 @@ class DashboardSidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.035),
-            blurRadius: 18,
-            offset: const Offset(4, 0),
-            spreadRadius: -2,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          right: BorderSide(
+            color: Color(0x14171717),
+            width: 1.0,
           ),
-          BoxShadow(
-            color: const Color(0xFF14B8A6).withValues(alpha: 0.03),
-            blurRadius: 28,
-            offset: const Offset(6, 0),
-            spreadRadius: -4,
-          ),
-        ],
+        ),
       ),
-      child: ClipRect(
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.72),
-              border: Border(
-                right: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.85),
-                  width: 1.2,
-                ),
-              ),
-            ),
-          padding: EdgeInsets.fromLTRB(
-            isCollapsed ? 12 : 18,
-            20,
-            isCollapsed ? 12 : 18,
-            18,
-          ),
-          child: Column(
+      padding: EdgeInsets.fromLTRB(
+        isCollapsed ? 12 : 18,
+        24,
+        isCollapsed ? 12 : 18,
+        18,
+      ),
+      child: Column(
             crossAxisAlignment: isCollapsed
                 ? CrossAxisAlignment.center
                 : CrossAxisAlignment.start,
@@ -86,7 +65,7 @@ class DashboardSidebar extends StatelessWidget {
               // Top Brand & Collapse Header
               _buildTopHeader(),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 28),
 
               // Workspace section header or subtle divider
               if (!isCollapsed)
@@ -96,15 +75,15 @@ class DashboardSidebar extends StatelessWidget {
                     'WORKSPACE',
                     style: TextStyle(
                       fontFamily: 'Geist',
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w400,
                       letterSpacing: 0.8,
-                      color: Color(0xFF94A3B8),
+                      color: SariwaColors.inkSlateSubtle,
                     ),
                   ),
                 )
               else
-                const Divider(height: 12, color: Color(0xFFE2E8F0)),
+                const Divider(height: 12, color: SariwaColors.surfaceSlateSubtle),
 
               const SizedBox(height: 4),
 
@@ -118,23 +97,17 @@ class DashboardSidebar extends StatelessWidget {
               const SizedBox(height: 4),
               _buildSidebarNavItem(
                 icon: CupertinoIcons.clock,
-                label: 'History',
+                label: 'History & Insights',
                 badgeCount: historyCount,
-                isActive: activeNav == 'History',
+                isActive: activeNav == 'History' ||
+                    activeNav == 'Analytics' ||
+                    activeNav == 'Summary',
                 isCollapsed: isCollapsed,
                 onTap: () => onNavSelected('History'),
               ),
-              const SizedBox(height: 4),
-              _buildSidebarNavItem(
-                icon: CupertinoIcons.chart_bar_square,
-                label: 'Analytics',
-                isActive: activeNav == 'Analytics' || activeNav == 'Summary',
-                isCollapsed: isCollapsed,
-                onTap: () => onNavSelected('Analytics'),
-              ),
 
               if (user?.isAdmin == true) ...[
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 if (!isCollapsed)
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -142,15 +115,15 @@ class DashboardSidebar extends StatelessWidget {
                       'ADMINISTRATION',
                       style: TextStyle(
                         fontFamily: 'Geist',
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w400,
                         letterSpacing: 0.8,
-                        color: Color(0xFF94A3B8),
+                        color: SariwaColors.inkSlateSubtle,
                       ),
                     ),
                   )
                 else
-                  const Divider(height: 12, color: Color(0xFFE2E8F0)),
+                  const Divider(height: 12, color: SariwaColors.surfaceSlateSubtle),
                 const SizedBox(height: 4),
                 _buildSidebarNavItem(
                   icon: CupertinoIcons.shield_fill,
@@ -161,7 +134,7 @@ class DashboardSidebar extends StatelessWidget {
                 ),
               ],
 
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
 
               // General section header or subtle divider
               if (!isCollapsed)
@@ -171,15 +144,15 @@ class DashboardSidebar extends StatelessWidget {
                     'GENERAL',
                     style: TextStyle(
                       fontFamily: 'Geist',
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w400,
                       letterSpacing: 0.8,
-                      color: Color(0xFF94A3B8),
+                      color: SariwaColors.inkSlateSubtle,
                     ),
                   ),
                 )
               else
-                const Divider(height: 12, color: Color(0xFFE2E8F0)),
+                const Divider(height: 12, color: SariwaColors.surfaceSlateSubtle),
 
               const SizedBox(height: 4),
 
@@ -204,8 +177,8 @@ class DashboardSidebar extends StatelessWidget {
               // Guest Evaluation Mode / Tilapia Tip Card
               _buildTipCard(),
 
-              const SizedBox(height: 14),
-              const Divider(height: 1, color: Color(0xFFE2E8F0)),
+              const SizedBox(height: 16),
+              const Divider(height: 1, color: SariwaColors.surfaceSlateSubtle),
               const SizedBox(height: 12),
 
               // User Profile Footer with Popover Menu
@@ -219,9 +192,6 @@ class DashboardSidebar extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    ),
     );
   }
 
@@ -251,7 +221,7 @@ class DashboardSidebar extends StatelessWidget {
             ),
           ),
           if (onToggleCollapse != null) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             IconButton(
               tooltip: 'Expand sidebar',
               padding: EdgeInsets.zero,
@@ -297,7 +267,7 @@ class DashboardSidebar extends StatelessWidget {
                       'SariwaBa',
                       style: TextStyle(
                         fontFamily: 'Geist',
-                        fontSize: 17,
+                        fontSize: 16,
                         fontWeight: FontWeight.w400,
                         letterSpacing: AppTypography.defaultLetterSpacing,
                         color: SariwaColors.textPrimaryDark,
@@ -319,7 +289,7 @@ class DashboardSidebar extends StatelessWidget {
             icon: const Icon(
               CupertinoIcons.sidebar_left,
               size: 18,
-              color: Color(0xFF64748B),
+              color: SariwaColors.inkSlateMuted,
             ),
             onPressed: onToggleCollapse,
           ),
@@ -327,7 +297,7 @@ class DashboardSidebar extends StatelessWidget {
     );
   }
 
-  /// Guest Mode or Tip card
+  /// Quiet neutral Guest Mode / Tip card (zero legacy dark-teal block)
   Widget _buildTipCard() {
     if (isCollapsed) {
       return Tooltip(
@@ -335,55 +305,24 @@ class DashboardSidebar extends StatelessWidget {
             ? 'Guest Evaluation Mode • Connect with Google'
             : 'Quick Tilapia Tip',
         preferBelow: false,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: isGuestUser ? onConnectGoogle : onOpenGuidelines,
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: const Color(0x33CCEAE6),
-                    width: 1.0,
-                  ),
-                ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Positioned.fill(
-                      child: Image.asset(
-                        'assets/images/backgroundBlurred.jpg',
-                        fit: BoxFit.cover,
-                        alignment: Alignment.center,
-                      ),
-                    ),
-                    Positioned.fill(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              SariwaColors.bgAbyssDark.withValues(alpha: 0.88),
-                              const Color(0xFF0D2F38).withValues(alpha: 0.84),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      isGuestUser
-                          ? CupertinoIcons.person_crop_circle_badge_exclam
-                          : CupertinoIcons.sparkles,
-                      size: 20,
-                      color: const Color(0xFF5EEAD4),
-                    ),
-                  ],
-                ),
+        child: Material(
+          color: const Color(0xCCF5F5F5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: Color(0x0D171717)),
+          ),
+          child: InkWell(
+            onTap: isGuestUser ? onConnectGoogle : onOpenGuidelines,
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(
+                isGuestUser
+                    ? CupertinoIcons.person_crop_circle_badge_exclam
+                    : CupertinoIcons.sparkles,
+                size: 18,
+                color: const Color(0xFF111111),
               ),
             ),
           ),
@@ -393,160 +332,80 @@ class DashboardSidebar extends StatelessWidget {
 
     return Container(
       width: double.infinity,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x280A2229),
-            blurRadius: 18,
-            offset: Offset(0, 8),
-            spreadRadius: -2,
-          ),
-          BoxShadow(
-            color: Color(0x1814B8A6),
-            blurRadius: 22,
-            offset: Offset(0, 10),
-            spreadRadius: -3,
-          ),
-        ],
+        color: const Color(0xCCF5F5F5),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0x0D171717), width: 1.0),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: Stack(
-          children: [
-            // Layer 1: Blurred Underwater Aquatic Backdrop (same as CTA)
-            Positioned.fill(
-              child: Image.asset(
-                'assets/images/backgroundBlurred.jpg',
-                fit: BoxFit.cover,
-                alignment: Alignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(
+                isGuestUser
+                    ? CupertinoIcons.person_crop_circle_badge_exclam
+                    : CupertinoIcons.sparkles,
+                size: 16,
+                color: const Color(0xFF111111),
               ),
-            ),
-            // Layer 2: Deep Abyss Gradient Overlay (ensures high contrast & legibility)
-            Positioned.fill(
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      SariwaColors.bgAbyssDark.withValues(alpha: 0.88),
-                      const Color(0xFF0D2F38).withValues(alpha: 0.82),
-                      SariwaColors.bgAbyssDark.withValues(alpha: 0.92),
-                    ],
-                  ),
-                  border: Border.all(
-                    color: const Color(0x28CCEAE6),
-                    width: 1.2,
-                  ),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-              ),
-            ),
-            // Layer 3: Ambient Radial Glow Flare
-            Positioned(
-              top: -30,
-              right: -25,
-              child: Container(
-                width: 110,
-                height: 110,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      Color(0x3514B8A6),
-                      Color(0x0E2DD4BF),
-                      Color(0x002DD4BF),
-                    ],
-                    stops: [0.0, 0.55, 1.0],
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  isGuestUser ? 'Guest Evaluation Mode' : 'Quick Tilapia Tip',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.1,
+                    color: Color(0xFF111111),
                   ),
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            isGuestUser
+                ? 'Sign in with Google to sync and archive your scan history.'
+                : 'Clear, well-lit close-ups of the eye or exposed gill give the best results.',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w400,
+              height: 1.45,
+              color: Color(0xFF737373),
             ),
-            // Layer 4: Foreground Content
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: const Color(0x2414B8A6),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: const Color(0x402DD4BF),
-                        width: 1.0,
+          ),
+          if (isGuestUser) ...[
+            const SizedBox(height: 12),
+            MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: onConnectGoogle,
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Connect with Google',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF111111),
                       ),
                     ),
-                    child: Icon(
-                      isGuestUser
-                          ? CupertinoIcons.person_crop_circle_badge_exclam
-                          : CupertinoIcons.sparkles,
-                      size: 16,
-                      color: const Color(0xFF5EEAD4),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    isGuestUser
-                        ? 'Guest Evaluation Mode'
-                        : 'Quick Tilapia Tip',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500, // Medium
-                      letterSpacing: AppTypography.defaultLetterSpacing,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    isGuestUser
-                        ? 'Sign in with Google to save your freshness scans to your history.'
-                        : 'Clear, well-lit close-ups of the eye or exposed gill give the best results.',
-                    style: TextStyle(
-                      fontSize: 13.0,
-                      fontWeight: FontWeight.w400,
-                      height: 1.42,
-                      letterSpacing: AppTypography.defaultLetterSpacing,
-                      color: Colors.white.withValues(alpha: 0.92),
-                    ),
-                  ),
-                  if (isGuestUser) ...[
-                    const SizedBox(height: 12),
-                    MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: GestureDetector(
-                        onTap: onConnectGoogle,
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Connect with Google',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w400,
-                                letterSpacing: AppTypography.defaultLetterSpacing,
-                                color: Color(0xFF5EEAD4),
-                              ),
-                            ),
-                            SizedBox(width: 4),
-                            Icon(
-                              CupertinoIcons.arrow_right,
-                              size: 11,
-                              color: Color(0xFF5EEAD4),
-                            ),
-                          ],
-                        ),
-                      ),
+                    SizedBox(width: 4),
+                    Icon(
+                      CupertinoIcons.arrow_right,
+                      size: 12,
+                      color: Color(0xFF111111),
                     ),
                   ],
-                ],
+                ),
               ),
             ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -574,15 +433,9 @@ class DashboardSidebar extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   color: isActive
-                      ? SariwaColors.brandPrimary.withValues(alpha: 0.12)
+                      ? const Color(0xFFF5F5F5)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
-                  border: isActive
-                      ? Border.all(
-                          color: SariwaColors.brandPrimary.withValues(alpha: 0.25),
-                          width: 1.2,
-                        )
-                      : null,
                 ),
                 child: Stack(
                   alignment: Alignment.center,
@@ -591,8 +444,8 @@ class DashboardSidebar extends StatelessWidget {
                       icon,
                       size: 20,
                       color: isActive
-                          ? SariwaColors.brandPrimary
-                          : const Color(0xFF64748B),
+                          ? const Color(0xFF111111)
+                          : const Color(0xFF737373),
                     ),
                     if (badgeCount != null && badgeCount > 0)
                       Positioned(
@@ -603,7 +456,7 @@ class DashboardSidebar extends StatelessWidget {
                           height: 7,
                           decoration: const BoxDecoration(
                             shape: BoxShape.circle,
-                            color: SariwaColors.brandPrimary,
+                            color: Color(0xFF111111),
                           ),
                         ),
                       ),
@@ -622,18 +475,12 @@ class DashboardSidebar extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
           decoration: BoxDecoration(
             color: isActive
-                ? SariwaColors.brandPrimary.withValues(alpha: 0.12)
+                ? const Color(0xFFF5F5F5)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
-            border: isActive
-                ? Border.all(
-                    color: SariwaColors.brandPrimary.withValues(alpha: 0.22),
-                    width: 1.0,
-                  )
-                : null,
           ),
           child: Row(
             children: [
@@ -641,20 +488,20 @@ class DashboardSidebar extends StatelessWidget {
                 icon,
                 size: 18,
                 color: isActive
-                    ? SariwaColors.brandPrimary
-                    : const Color(0xFF64748B),
+                    ? const Color(0xFF111111)
+                    : const Color(0xFF737373),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   label,
                   style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: isActive ? FontWeight.w400 : FontWeight.w300,
+                    fontSize: 14,
+                    fontWeight: isActive ? FontWeight.w500 : FontWeight.w400,
                     letterSpacing: AppTypography.defaultLetterSpacing,
                     color: isActive
-                        ? SariwaColors.brandPrimary
-                        : SariwaColors.textPrimaryDark,
+                        ? const Color(0xFF111111)
+                        : const Color(0xFF525252),
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -666,16 +513,16 @@ class DashboardSidebar extends StatelessWidget {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: SariwaColors.brandPrimary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(99),
+                    color: const Color(0xFFE5E5E5),
+                    borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     badgeCount.toString(),
                     style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w400,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
                       letterSpacing: AppTypography.defaultLetterSpacing,
-                      color: SariwaColors.brandPrimary,
+                      color: Color(0xFF404040),
                     ),
                   ),
                 ),

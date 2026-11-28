@@ -8,7 +8,6 @@ import '../../controllers/classification/classification_controller.dart';
 import '../../models/classification/classification_result.dart';
 import '../../services/classification/classification_service.dart';
 import '../classification/eye_zoom_modal.dart';
-import '../common/app_button.dart';
 import 'frosted_glass_card.dart';
 
 /// Current-scan right column (wide) / stacked panel (narrow) containing:
@@ -84,10 +83,10 @@ class CurrentScanPanel extends StatelessWidget {
         children: [
           if (state.isFindingEyes) ...[
             _buildDetectingEyesBanner(),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
           ] else if (state.alreadyCloseUpEye || state.alreadyCloseUpGill) ...[
             _buildCloseUpDetectedBanner(isGill: state.alreadyCloseUpGill),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
           ],
           _buildReadyToCheckCard(context),
         ],
@@ -95,8 +94,8 @@ class CurrentScanPanel extends StatelessWidget {
     }
 
     return FrostedGlassCard(
-      padding: const EdgeInsets.all(22),
-      borderRadius: 24,
+      padding: const EdgeInsets.all(24),
+      borderRadius: 16,
       blurSigma: 6,
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 220),
@@ -127,7 +126,7 @@ class CurrentScanPanel extends StatelessWidget {
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: SariwaColors.brandPrimary.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(
                 CupertinoIcons.square_stack_3d_up,
@@ -135,25 +134,25 @@ class CurrentScanPanel extends StatelessWidget {
                 color: SariwaColors.brandPrimary,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 state.isBatchRunning
                     ? 'Checking batch (${state.batchScans.length})…'
                     : 'Batch Results (${state.batchScans.length})',
                 style: const TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
                   color: SariwaColors.textPrimaryDark,
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         for (final (index, item) in state.batchScans.indexed) ...[
           _buildBatchItemCard(index, item),
-          if (index < state.batchScans.length - 1) const SizedBox(height: 10),
+          if (index < state.batchScans.length - 1) const SizedBox(height: 12),
         ],
       ],
     );
@@ -170,9 +169,9 @@ class CurrentScanPanel extends StatelessWidget {
     final String statusLabel;
 
     if (isComplete) {
-      pillBg = isFresh ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2);
-      pillText = isFresh ? const Color(0xFF15803D) : const Color(0xFFB91C1C);
-      dotColor = isFresh ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
+      pillBg = isFresh ? SariwaColors.freshTrack : SariwaColors.notFreshTrack;
+      pillText = isFresh ? SariwaColors.freshText : SariwaColors.notFreshText;
+      dotColor = isFresh ? SariwaColors.statusFresh : SariwaColors.statusSpoiled;
       statusLabel = result.label;
     } else if (item.status == BatchScanStatus.checking) {
       pillBg = SariwaColors.brandPrimary.withValues(alpha: 0.10);
@@ -180,22 +179,22 @@ class CurrentScanPanel extends StatelessWidget {
       dotColor = SariwaColors.brandPrimary;
       statusLabel = 'Checking…';
     } else if (item.status == BatchScanStatus.queued) {
-      pillBg = const Color(0xFFF1F5F9);
-      pillText = const Color(0xFF64748B);
-      dotColor = const Color(0xFF94A3B8);
+      pillBg = SariwaColors.surfaceSlateWash;
+      pillText = SariwaColors.inkSlateMuted;
+      dotColor = SariwaColors.inkSlateSubtle;
       statusLabel = 'Waiting';
     } else {
-      pillBg = const Color(0xFFFEF3C7);
+      pillBg = SariwaColors.warningBg;
       pillText = const Color(0xFFB45309);
-      dotColor = const Color(0xFFD97706);
+      dotColor = SariwaColors.warningText;
       statusLabel = item.status == BatchScanStatus.rejected
           ? 'Rejected'
           : 'Needs review';
     }
 
     return Material(
-      color: Colors.white.withValues(alpha: 0.85),
-      borderRadius: BorderRadius.circular(14),
+      color: SariwaColors.cardSurfaceLight.withValues(alpha: 0.85),
+      borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: state.isBatchRunning ||
                 state.isClassifying ||
@@ -205,35 +204,45 @@ class CurrentScanPanel extends StatelessWidget {
                 HapticFeedback.selectionClick();
                 controller.openBatchPhoto(index);
               },
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         child: Container(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(color: SariwaColors.borderLightTeal),
           ),
           child: Row(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
                 child: SizedBox(
                   width: 48,
                   height: 48,
                   child: FutureBuilder<Uint8List>(
                     future: item.photo.readAsBytes(),
                     builder: (context, snapshot) {
-                      if (snapshot.hasData) {
+                      if (snapshot.hasError) {
+                        return Container(
+                          color: SariwaColors.notFreshIconBg,
+                          child: const Icon(
+                            CupertinoIcons.exclamationmark_triangle,
+                            size: 18,
+                            color: SariwaColors.notFreshText,
+                          ),
+                        );
+                      }
+                      if (snapshot.hasData && snapshot.data!.isNotEmpty) {
                         return Image.memory(
                           snapshot.data!,
                           fit: BoxFit.cover,
                         );
                       }
                       return Container(
-                        color: const Color(0xFFF1F5F9),
+                        color: SariwaColors.surfaceSlateWash,
                         child: const Icon(
                           CupertinoIcons.photo,
                           size: 18,
-                          color: Color(0xFF94A3B8),
+                          color: SariwaColors.inkSlateSubtle,
                         ),
                       );
                     },
@@ -250,8 +259,8 @@ class CurrentScanPanel extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
                         color: SariwaColors.textPrimaryDark,
                       ),
                     ),
@@ -263,19 +272,19 @@ class CurrentScanPanel extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         color: SariwaColors.textSecondaryDark,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 decoration: BoxDecoration(
                   color: pillBg,
-                  borderRadius: BorderRadius.circular(99),
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -288,12 +297,12 @@ class CurrentScanPanel extends StatelessWidget {
                         shape: BoxShape.circle,
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     Text(
                       statusLabel,
                       style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
                         color: pillText,
                       ),
                     ),
@@ -314,24 +323,24 @@ class CurrentScanPanel extends StatelessWidget {
         Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(9),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: SariwaColors.brandPrimary.withValues(alpha: 0.10),
+                color: const Color(0xFFF5F5F7),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(
                 CupertinoIcons.sparkles,
                 size: 18,
-                color: SariwaColors.brandPrimary,
+                color: Color(0xFF111111),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             const Expanded(
               child: Text(
                 'Current Scan',
                 style: TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                   letterSpacing: AppTypography.defaultLetterSpacing,
                   color: SariwaColors.textPrimaryDark,
                 ),
@@ -339,33 +348,36 @@ class CurrentScanPanel extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         const Text(
-          'Upload or capture a Tilapia photo to inspect its freshness. Detected eyes and your prediction result will appear here.',
+          'Select a photo to preview the region and check freshness.',
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 14,
+            fontWeight: FontWeight.w300,
             height: 1.45,
             color: SariwaColors.textSecondaryDark,
           ),
         ),
-        const SizedBox(height: 16),
-        _buildGuideStep(
-          '1',
-          'Close-up eye or gill',
-          'Ready to check immediately—no crop modal required.',
-        ),
-        const SizedBox(height: 10),
-        _buildGuideStep(
-          '2',
-          'Whole Tilapia or crowded tray',
-          'Eyes are detected automatically. Tap any numbered fish to preview its crop.',
-        ),
-        const SizedBox(height: 10),
-        _buildGuideStep(
-          '3',
-          'Model-aligned verdict',
-          'Displays Fresh or Not Fresh with the model confidence score.',
-        ),
+        if (isWide) ...[
+          const SizedBox(height: 16),
+          _buildGuideStep(
+            '1',
+            'Close-up eye or gill',
+            'Checks right away without manual cropping.',
+          ),
+          const SizedBox(height: 12),
+          _buildGuideStep(
+            '2',
+            'Whole fish or tray',
+            'Tap any detected eye to inspect it.',
+          ),
+          const SizedBox(height: 12),
+          _buildGuideStep(
+            '3',
+            'Instant reading',
+            'Shows Fresh or Not Fresh with a confidence score.',
+          ),
+        ],
       ],
     );
   }
@@ -378,20 +390,20 @@ class CurrentScanPanel extends StatelessWidget {
           width: 22,
           height: 22,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: SariwaColors.brandPrimary.withValues(alpha: 0.12),
+          decoration: const BoxDecoration(
+            color: Color(0xFFF5F5F7),
             shape: BoxShape.circle,
           ),
           child: Text(
             num,
             style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: SariwaColors.brandPrimary,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF111111),
             ),
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -399,8 +411,8 @@ class CurrentScanPanel extends StatelessWidget {
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
                   color: SariwaColors.textPrimaryDark,
                 ),
               ),
@@ -422,10 +434,10 @@ class CurrentScanPanel extends StatelessWidget {
 
   Widget _buildDetectingEyesBanner() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
         color: SariwaColors.brandPrimary.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: SariwaColors.brandPrimary.withValues(alpha: 0.22),
         ),
@@ -433,13 +445,13 @@ class CurrentScanPanel extends StatelessWidget {
       child: const Row(
         children: [
           CupertinoActivityIndicator(radius: 8),
-          SizedBox(width: 10),
+          SizedBox(width: 12),
           Expanded(
             child: Text(
               'Detecting Tilapia eyes...',
               style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
                 color: SariwaColors.brandPrimary,
               ),
             ),
@@ -451,10 +463,10 @@ class CurrentScanPanel extends StatelessWidget {
 
   Widget _buildCloseUpDetectedBanner({bool isGill = false}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
         color: SariwaColors.freshIconBg,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: SariwaColors.freshBorder),
       ),
       child: Row(
@@ -471,8 +483,8 @@ class CurrentScanPanel extends StatelessWidget {
                   ? 'Close-up gill ready — tap Check freshness.'
                   : 'Close-up eye ready — tap Check freshness.',
               style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
                 color: SariwaColors.freshText,
               ),
             ),
@@ -494,7 +506,7 @@ class CurrentScanPanel extends StatelessWidget {
               size: 16,
               color: SariwaColors.brandPrimary,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 proposals.length == 1
@@ -502,7 +514,7 @@ class CurrentScanPanel extends StatelessWidget {
                     : 'Detected Eyes (${proposals.length})',
                 style: const TextStyle(
                   fontSize: 14,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                   color: SariwaColors.textPrimaryDark,
                 ),
               ),
@@ -519,7 +531,7 @@ class CurrentScanPanel extends StatelessWidget {
             color: SariwaColors.textSecondaryDark,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         if (isWide)
           LayoutBuilder(
             builder: (context, constraints) {
@@ -544,7 +556,7 @@ class CurrentScanPanel extends StatelessWidget {
               children: [
                 for (int i = 0; i < proposals.length; i++) ...[
                   SizedBox(width: 132, child: _buildEyeTile(i, proposals[i])),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                 ],
               ],
             ),
@@ -567,7 +579,7 @@ class CurrentScanPanel extends StatelessWidget {
           HapticFeedback.selectionClick();
           controller.selectEyeProposal(index);
         },
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.all(8),
@@ -575,18 +587,18 @@ class CurrentScanPanel extends StatelessWidget {
             color: isSelected
                 ? SariwaColors.brandPrimary.withValues(alpha: 0.09)
                 : Colors.white,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: isSelected
                   ? SariwaColors.brandPrimary
-                  : const Color(0xFFCBD5E1),
+                  : SariwaColors.lineSlate,
               width: isSelected ? 2.0 : 1.0,
             ),
           ),
           child: Row(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(9),
+                borderRadius: BorderRadius.circular(8),
                 child: Image.memory(
                   proposal.bytes,
                   width: 44,
@@ -603,10 +615,10 @@ class CurrentScanPanel extends StatelessWidget {
                     Text(
                       'Eye #${index + 1}',
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 14,
                         fontWeight: isSelected
-                            ? FontWeight.w700
-                            : FontWeight.w600,
+                            ? FontWeight.w500
+                            : FontWeight.w500,
                         color: isSelected
                             ? SariwaColors.brandPrimary
                             : SariwaColors.textPrimaryDark,
@@ -618,7 +630,7 @@ class CurrentScanPanel extends StatelessWidget {
                           ? (checkedFresh ? 'Fresh ✓' : 'Not Fresh !')
                           : (isSelected ? 'Selected' : 'Tap to select'),
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w500,
                         color: checkedFresh != null
                             ? (checkedFresh
@@ -667,10 +679,10 @@ class CurrentScanPanel extends StatelessWidget {
       children: [
         if (previewBytes != null)
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: const Color(0xFFF8FAFA),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(20),
               border: Border.all(color: SariwaColors.borderLightTeal),
             ),
             child: Row(
@@ -686,7 +698,7 @@ class CurrentScanPanel extends StatelessWidget {
                       : 'Hover or click to zoom preview',
                   onTapZoom: () => _openSelectedEyeZoom(context, previewBytes),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -697,11 +709,11 @@ class CurrentScanPanel extends StatelessWidget {
                             : 'Ready to inspect',
                         style: const TextStyle(
                           fontSize: 14,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w500,
                           color: SariwaColors.textPrimaryDark,
                         ),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 4),
                       Text(
                         state.isClassifying
                             ? (state.processingStage ??
@@ -729,24 +741,12 @@ class CurrentScanPanel extends StatelessWidget {
   Widget _buildResultCard(BuildContext context, ClassificationResult result) {
     final isFresh = result.isFresh;
     final primaryColor = isFresh
-        ? SariwaColors.statusFresh
+        ? SariwaColors.brandPrimary
         : SariwaColors.notFreshPrimary;
-    final bgColor = isFresh
-        ? SariwaColors.freshIconBg
-        : SariwaColors.notFreshIconBg;
-    final borderColor = isFresh
-        ? SariwaColors.freshBorder
-        : SariwaColors.notFreshBorder;
     final cropBytes = state.confirmedImageBytes ?? state.selectedImageBytes;
 
     return Container(
       key: const Key('classification_result_view'),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor, width: 1.4),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -772,17 +772,18 @@ class CurrentScanPanel extends StatelessWidget {
                       result.label,
                       style: TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.25,
                         color: primaryColor,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Model confidence: ${result.formattedConfidence}',
+                      'Confidence · ${result.formattedConfidence}',
                       style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: SariwaColors.textPrimaryDark,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w400,
+                        color: Color(0xFF111111),
                       ),
                     ),
                   ],
@@ -790,41 +791,50 @@ class CurrentScanPanel extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           ClipRRect(
-            borderRadius: BorderRadius.circular(99),
+            borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(
               value: result.confidence.clamp(0.0, 1.0),
               minHeight: 7,
-              backgroundColor: Colors.white,
+              backgroundColor: const Color(0xFFE5E5E7),
               valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            result.speciesVerified
-                ? 'Model confidence reflects the classifier prediction score, not a freshness percentage or food-safety guarantee.'
-                : 'Scope: ${result.species} only (species is not auto-verified). Model confidence reflects the classifier prediction score, not a freshness percentage or food-safety guarantee.',
-            style: const TextStyle(
-              fontSize: 11.5,
+          const Text(
+            'Visual freshness estimate — not a food-safety guarantee.',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w300,
               height: 1.35,
               color: SariwaColors.textSecondaryDark,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
-                child: AppButton.primary(
-                  label: 'Scan Another',
-                  height: 44,
-                  borderRadius: 12,
+                child: FilledButton.icon(
+                  onPressed: controller.clearSelection,
                   icon: const Icon(
                     CupertinoIcons.camera_viewfinder,
                     size: 16,
                     color: Colors.white,
                   ),
-                  onPressed: controller.clearSelection,
+                  label: const Text('Scan Another'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF111111),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    minimumSize: const Size(0, 44),
+                    shape: const StadiumBorder(),
+                    textStyle: const TextStyle(
+                      fontFamily: 'Geist',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -834,34 +844,46 @@ class CurrentScanPanel extends StatelessWidget {
                   onAdjustCrop();
                 },
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: SariwaColors.textPrimaryDark,
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF111111),
+                  side: const BorderSide(color: Color(0x1A171717)),
                   minimumSize: const Size(0, 44),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                  shape: const StadiumBorder(),
                 ),
                 child: const Text('Adjust crop'),
               ),
             ],
           ),
-          if (onViewHistory != null) ...[
+          if (state.eyeProposals.length > 1) ...[
             const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                key: const Key('result_view_history_button'),
-                onPressed: onViewHistory,
-                icon: const Icon(CupertinoIcons.clock, size: 15),
-                label: const Text('View scan history →'),
-                style: TextButton.styleFrom(
-                  foregroundColor: SariwaColors.brandPrimary,
-                  textStyle: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+            Builder(
+              builder: (context) {
+                final total = state.eyeProposals.length;
+                final currentIdx = state.selectedEyeProposalIndex ?? 0;
+                final nextIdx = (currentIdx + 1) % total;
+                return SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    key: const Key('result_next_eye_button'),
+                    onPressed: () => controller.selectEyeProposal(nextIdx),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF111111),
+                      side: BorderSide(
+                        color: Colors.black.withValues(alpha: 0.10),
+                      ),
+                      minimumSize: const Size(0, 42),
+                      shape: const StadiumBorder(),
+                      textStyle: const TextStyle(
+                        fontFamily: 'Geist',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    child: Text('Next Eye (${nextIdx + 1}/$total) →'),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ],
         ],
@@ -880,7 +902,7 @@ class CurrentScanPanel extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: SariwaColors.notFreshIconBg,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: SariwaColors.notFreshBorder, width: 1.3),
       ),
       child: Column(
@@ -900,8 +922,8 @@ class CurrentScanPanel extends StatelessWidget {
                       ? 'Connection or Server Issue'
                       : ClassificationApiException.rejectionTitleForCode(code),
                   style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
                     color: SariwaColors.notFreshText,
                   ),
                 ),
@@ -912,12 +934,12 @@ class CurrentScanPanel extends StatelessWidget {
           Text(
             state.errorMessage ?? 'Unable to classify this photo.',
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 14,
               height: 1.4,
               color: SariwaColors.textPrimaryDark,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Wrap(
             spacing: 8,
             runSpacing: 8,
