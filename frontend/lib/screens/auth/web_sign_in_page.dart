@@ -7,6 +7,7 @@ import '../../constants/theme/app_colors.dart';
 import '../../constants/theme/app_typography.dart';
 import '../../controllers/auth/auth_controller.dart';
 import '../../widgets/auth/google_auth_button.dart';
+import '../../widgets/common/concentric_teal_ripples.dart';
 import '../../widgets/common/staggered_reveal.dart';
 
 /// Monochrome Sign-In Page ("95% Monochrome + 5% Surgical Teal"):
@@ -517,16 +518,54 @@ class _Interactive3DLaptop extends StatefulWidget {
   State<_Interactive3DLaptop> createState() => _Interactive3DLaptopState();
 }
 
-class _Interactive3DLaptopState extends State<_Interactive3DLaptop> {
+class _Interactive3DLaptopState extends State<_Interactive3DLaptop>
+    with SingleTickerProviderStateMixin {
   static const Cubic _glideCurve = Cubic(0.22, 1, 0.36, 1);
   static const Duration _glideDuration = Duration(milliseconds: 280);
   static const double _maxTiltRad = 0.06;
   static const double _restingRotateZ = -0.025;
   static const double _hoverScale = 1.02;
 
+  late final AnimationController _floatController;
+  late final Animation<double> _floatOffset;
+
   bool _isHovering = false;
   double _targetX = 0.0;
   double _targetY = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _floatController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 4500),
+    );
+    _floatOffset = Tween<double>(begin: -4.5, end: 4.5).animate(
+      CurvedAnimation(
+        parent: _floatController,
+        curve: Curves.easeInOutSine,
+      ),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    if (disableAnimations) {
+      if (_floatController.isAnimating) {
+        _floatController.stop();
+      }
+    } else if (!_floatController.isAnimating) {
+      _floatController.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _floatController.dispose();
+    super.dispose();
+  }
 
   void _handleHover(PointerEvent event) {
     final renderBox = context.findRenderObject() as RenderBox?;
@@ -619,30 +658,44 @@ class _Interactive3DLaptopState extends State<_Interactive3DLaptop> {
                   ..rotateZ(rotZ)
                   ..scaleByDouble(scale, scale, 1.0, 1.0);
 
-                return Stack(
-                  alignment: Alignment.center,
-                  clipBehavior: Clip.none,
-                  children: [
-                    _buildConcentricTealRipples(
-                      hoverT: hoverT,
-                      smoothNorm: smoothNorm,
-                    ),
-                    Positioned(
-                      bottom: 10,
-                      child: Transform.translate(
-                        offset: Offset(
-                          -smoothNorm.dx * 8.0,
-                          -smoothNorm.dy * 5.0,
-                        ),
-                        child: _buildGroundedShadow(),
-                      ),
-                    ),
-                    Transform(
+                return AnimatedBuilder(
+                  animation: _floatOffset,
+                  child: laptopImage,
+                  builder: (context, child) {
+                    final floatY = _floatOffset.value * (1.0 - hoverT);
+                    final shadowScale = 1.0 - (_floatOffset.value / 4.5) * (1.0 - hoverT) * 0.04;
+                    return Stack(
                       alignment: Alignment.center,
-                      transform: matrix,
-                      child: laptopImage,
-                    ),
-                  ],
+                      clipBehavior: Clip.none,
+                      children: [
+                        _buildConcentricTealRipples(
+                          hoverT: hoverT,
+                          smoothNorm: smoothNorm,
+                        ),
+                        Positioned(
+                          bottom: 10,
+                          child: Transform.translate(
+                            offset: Offset(
+                              -smoothNorm.dx * 8.0,
+                              -smoothNorm.dy * 5.0,
+                            ),
+                            child: Transform.scale(
+                              scale: shadowScale,
+                              child: _buildGroundedShadow(),
+                            ),
+                          ),
+                        ),
+                        Transform.translate(
+                          offset: Offset(0, floatY),
+                          child: Transform(
+                            alignment: Alignment.center,
+                            transform: matrix,
+                            child: child,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 );
               },
             );
@@ -657,48 +710,13 @@ class _Interactive3DLaptopState extends State<_Interactive3DLaptop> {
     required Offset smoothNorm,
   }) {
     final scaleFactor = (widget.maxWidth / 700.0).clamp(0.75, 1.1);
-    final outerSize = 480.0 * scaleFactor;
-    final middleSize = 365.0 * scaleFactor;
-    final innerSize = 250.0 * scaleFactor;
-    final outerHoverScale = 1.0 + (0.04 * hoverT);
-
-    return IgnorePointer(
-      child: Transform.translate(
-        offset: Offset(-smoothNorm.dx * 8.0, -smoothNorm.dy * 8.0),
-        child: Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            Transform.scale(
-              scale: outerHoverScale,
-              child: Container(
-                width: outerSize,
-                height: outerSize,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: SariwaColors.brandPrimary.withValues(alpha: 0.05),
-                ),
-              ),
-            ),
-            Container(
-              width: middleSize,
-              height: middleSize,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: SariwaColors.brandPrimary.withValues(alpha: 0.09),
-              ),
-            ),
-            Container(
-              width: innerSize,
-              height: innerSize,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: SariwaColors.brandPrimary.withValues(alpha: 0.14),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ConcentricTealRipples(
+      outerSize: 480.0 * scaleFactor,
+      middleSize: 365.0 * scaleFactor,
+      innerSize: 250.0 * scaleFactor,
+      parallaxOffset: Offset(-smoothNorm.dx * 8.0, -smoothNorm.dy * 8.0),
+      outerHoverScale: 1.0 + (0.04 * hoverT),
+      color: SariwaColors.brandPrimary,
     );
   }
 

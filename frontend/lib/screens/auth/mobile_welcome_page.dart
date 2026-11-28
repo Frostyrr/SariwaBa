@@ -11,6 +11,7 @@ import '../../constants/theme/app_typography.dart';
 import '../../controllers/auth/auth_controller.dart';
 import '../../services/storage/token_storage.dart';
 import '../../widgets/auth/google_auth_button.dart';
+import '../../widgets/common/concentric_teal_ripples.dart';
 
 /// Native Mobile Welcome & Sign-In Screen (`!kIsWeb` — Android & iOS).
 /// Follows SariwaBa's "95% Monochrome + 5% Surgical Teal" system:
@@ -102,13 +103,39 @@ class _MobileWelcomePageState extends ConsumerState<MobileWelcomePage> {
                 runSpacing: 8,
                 children: [
                   ActionChip(
-                    label: const Text('Hotspot (.137.1)'),
+                    label: const Text(
+                      'Hotspot (.137.1)',
+                      style: TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: MobileWelcomePage._inkPrimary,
+                      ),
+                    ),
+                    backgroundColor: MobileWelcomePage._canvasColor,
+                    side: BorderSide(
+                      color: Colors.black.withValues(alpha: 0.08),
+                    ),
+                    shape: const StadiumBorder(),
                     onPressed: () {
                       controller.text = 'http://192.168.137.1:8000';
                     },
                   ),
                   ActionChip(
-                    label: const Text('Reset Default'),
+                    label: const Text(
+                      'Reset Default',
+                      style: TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: MobileWelcomePage._inkPrimary,
+                      ),
+                    ),
+                    backgroundColor: MobileWelcomePage._canvasColor,
+                    side: BorderSide(
+                      color: Colors.black.withValues(alpha: 0.08),
+                    ),
+                    shape: const StadiumBorder(),
                     onPressed: () {
                       controller.text = AppConfig.compileTimeApiBaseUrl;
                     },
@@ -184,13 +211,12 @@ class _MobileWelcomePageState extends ConsumerState<MobileWelcomePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // 1. Top-left crisp white brand pill + top-right server URL pill
+                      // 1. Top-left crisp white brand pill + concealed top-right server icon
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           _buildBrandPill(),
-                          const SizedBox(width: 8),
-                          Flexible(child: _buildServerPill()),
+                          _buildServerIconButton(),
                         ],
                       ),
 
@@ -423,59 +449,32 @@ class _MobileWelcomePageState extends ConsumerState<MobileWelcomePage> {
     );
   }
 
-  Widget _buildServerPill() {
-    final uri = Uri.tryParse(AppConfig.apiBaseUrl);
-    final label = uri != null && uri.host.isNotEmpty
-        ? '${uri.host}:${uri.hasPort ? uri.port : 8000}'
-        : 'Server';
+  Widget _buildServerIconButton() {
     return Semantics(
       button: true,
       label: 'Configure backend server URL',
-      child: InkWell(
-        onTap: _openServerUrlDialog,
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            color: MobileWelcomePage._surfaceWhite,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
+      child: Tooltip(
+        message: 'Server URL',
+        child: Material(
+          color: MobileWelcomePage._surfaceWhite,
+          shape: CircleBorder(
+            side: BorderSide(
               color: Colors.black.withValues(alpha: 0.08),
               width: 1,
             ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: const BoxDecoration(
-                  color: MobileWelcomePage._surgicalTeal,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: MobileWelcomePage._inkMuted,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(
+          child: InkWell(
+            onTap: _openServerUrlDialog,
+            customBorder: const CircleBorder(),
+            child: const SizedBox(
+              width: 36,
+              height: 36,
+              child: Icon(
                 CupertinoIcons.slider_horizontal_3,
-                size: 13,
+                size: 16,
                 color: MobileWelcomePage._inkMuted,
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -603,55 +602,97 @@ class _MobilePhoneShowcaseState extends State<_MobilePhoneShowcase>
         final floatingPhoneWithChip = SizedBox(
           width: stageWidth,
           height: phoneHeight,
-          child: Stack(
-            alignment: Alignment.center,
-            clipBehavior: Clip.none,
-            children: [
-              // Soft grounded drop shadow
-              Positioned(
-                bottom: 4,
-                child: IgnorePointer(
-                  child: Container(
-                    width: shadowWidth,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(999),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.16),
-                          blurRadius: 34,
-                          spreadRadius: -6,
-                          offset: const Offset(0, 8),
+          child: disableAnimations
+              ? Stack(
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      bottom: 4,
+                      child: IgnorePointer(
+                        child: Container(
+                          width: shadowWidth,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(999),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.16),
+                                blurRadius: 34,
+                                spreadRadius: -6,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-              ),
-
-              // Transparent 3D phone mockup
-              if (disableAnimations)
-                phoneMockup
-              else
-                AnimatedBuilder(
+                    phoneMockup,
+                    Positioned(
+                      left: math.max(
+                        4.0,
+                        (stageWidth - phoneHeight * 0.78) * 0.35,
+                      ),
+                      bottom: phoneHeight * 0.12,
+                      child: _buildVerdictChip(),
+                    ),
+                  ],
+                )
+              : AnimatedBuilder(
                   animation: _floatOffset,
                   child: phoneMockup,
                   builder: (context, child) {
-                    return Transform.translate(
-                      offset: Offset(0, _floatOffset.value),
-                      child: child,
+                    final floatY = _floatOffset.value;
+                    final shadowScale = 1.0 - (floatY / 4.0) * 0.04;
+                    return Stack(
+                      alignment: Alignment.center,
+                      clipBehavior: Clip.none,
+                      children: [
+                        // Soft grounded drop shadow synced with float height
+                        Positioned(
+                          bottom: 4,
+                          child: Transform.scale(
+                            scale: shadowScale,
+                            child: IgnorePointer(
+                              child: Container(
+                                width: shadowWidth,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(999),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.16),
+                                      blurRadius: 34,
+                                      spreadRadius: -6,
+                                      offset: const Offset(0, 8),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Transparent 3D phone mockup
+                        Transform.translate(
+                          offset: Offset(0, floatY),
+                          child: child,
+                        ),
+                        // Floating white `• Fresh · 75.8%` verdict chip with subtle counter-phase float
+                        Positioned(
+                          left: math.max(
+                            4.0,
+                            (stageWidth - phoneHeight * 0.78) * 0.35,
+                          ),
+                          bottom: phoneHeight * 0.12,
+                          child: Transform.translate(
+                            offset: Offset(0, -floatY * 0.45),
+                            child: _buildVerdictChip(),
+                          ),
+                        ),
+                      ],
                     );
                   },
                 ),
-
-              // Floating white `• Fresh · 75.8%` verdict chip overlapping bottom-left
-              Positioned(
-                left: math.max(4.0, (stageWidth - phoneHeight * 0.78) * 0.35),
-                bottom: phoneHeight * 0.12,
-                child: _buildVerdictChip(),
-              ),
-            ],
-          ),
         );
 
         return RepaintBoundary(
@@ -662,40 +703,12 @@ class _MobilePhoneShowcaseState extends State<_MobilePhoneShowcase>
               alignment: Alignment.center,
               clipBehavior: Clip.none,
               children: [
-                // Concentric Surgical Teal (#0D9488) Ripple Backdrop
-                IgnorePointer(
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Container(
-                        width: outerDiameter,
-                        height: outerDiameter,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: MobileWelcomePage._surgicalTeal
-                              .withValues(alpha: 0.05),
-                        ),
-                      ),
-                      Container(
-                        width: middleDiameter,
-                        height: middleDiameter,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: MobileWelcomePage._surgicalTeal
-                              .withValues(alpha: 0.09),
-                        ),
-                      ),
-                      Container(
-                        width: innerDiameter,
-                        height: innerDiameter,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: MobileWelcomePage._surgicalTeal
-                              .withValues(alpha: 0.14),
-                        ),
-                      ),
-                    ],
-                  ),
+                // Concentric Surgical Teal (#0D9488) Animated Ripple Backdrop
+                ConcentricTealRipples(
+                  outerSize: outerDiameter,
+                  middleSize: middleDiameter,
+                  innerSize: innerDiameter,
+                  color: MobileWelcomePage._surgicalTeal,
                 ),
 
                 // Phone Mockup + Grounded Shadow + Verdict Chip

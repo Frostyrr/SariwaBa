@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../constants/theme/app_colors.dart';
 import '../constants/theme/app_typography.dart';
+import 'common/concentric_teal_ripples.dart';
 
 /// Displays a pre-rendered transparent 3D phone mockup on a minimalist dot-grid stage
 /// with resting tilt, straighten + cursor-tracking 3D tilt on hover, opposite-moving
@@ -203,14 +204,18 @@ class _Interactive3DPhoneState extends State<Interactive3DPhone>
                     child: phoneImage,
                     builder: (context, child) {
                       final floatY = _floatOffset.value * (1.0 - hoverT);
+                      final floatNorm = (_floatOffset.value / 4.0) * (1.0 - hoverT);
+                      final shadowScale = 1.0 - floatNorm * 0.04;
                       final shadowDx = -smoothNorm.dx * 10.0;
                       final shadowDy = -smoothNorm.dy * 6.0;
 
-                      // Parting chips glide outward ±18px on hover + subtle parallax
+                      // Parting chips glide outward ±18px on hover + subtle counter-phase float
                       final topRightDx = 18.0 * hoverT + smoothNorm.dx * 4.0;
-                      final topRightDy = -18.0 * hoverT + smoothNorm.dy * 4.0;
+                      final topRightDy =
+                          -18.0 * hoverT + smoothNorm.dy * 4.0 - floatY * 0.45;
                       final bottomLeftDx = -18.0 * hoverT + smoothNorm.dx * 4.0;
-                      final bottomLeftDy = 18.0 * hoverT + smoothNorm.dy * 4.0;
+                      final bottomLeftDy =
+                          18.0 * hoverT + smoothNorm.dy * 4.0 - floatY * 0.35;
 
                       return Stack(
                         alignment: Alignment.center,
@@ -226,7 +231,10 @@ class _Interactive3DPhoneState extends State<Interactive3DPhone>
                             bottom: 12,
                             child: Transform.translate(
                               offset: Offset(shadowDx, shadowDy),
-                              child: _buildAmbientShadow(stageWidth),
+                              child: Transform.scale(
+                                scale: shadowScale,
+                                child: _buildAmbientShadow(stageWidth),
+                              ),
                             ),
                           ),
                           Transform.translate(
@@ -276,48 +284,13 @@ class _Interactive3DPhoneState extends State<Interactive3DPhone>
     required Offset smoothNorm,
   }) {
     final scaleFactor = (height / 590.0).clamp(0.55, 1.15);
-    final outerSize = 460.0 * scaleFactor;
-    final middleSize = 350.0 * scaleFactor;
-    final innerSize = 240.0 * scaleFactor;
-    final outerHoverScale = 1.0 + (0.04 * hoverT);
-
-    return IgnorePointer(
-      child: Transform.translate(
-        offset: Offset(-smoothNorm.dx * 8.0, -smoothNorm.dy * 8.0),
-        child: Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            Transform.scale(
-              scale: outerHoverScale,
-              child: Container(
-                width: outerSize,
-                height: outerSize,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: SariwaColors.brandPrimary.withValues(alpha: 0.05),
-                ),
-              ),
-            ),
-            Container(
-              width: middleSize,
-              height: middleSize,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: SariwaColors.brandPrimary.withValues(alpha: 0.09),
-              ),
-            ),
-            Container(
-              width: innerSize,
-              height: innerSize,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: SariwaColors.brandPrimary.withValues(alpha: 0.14),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ConcentricTealRipples(
+      outerSize: 460.0 * scaleFactor,
+      middleSize: 350.0 * scaleFactor,
+      innerSize: 240.0 * scaleFactor,
+      parallaxOffset: Offset(-smoothNorm.dx * 8.0, -smoothNorm.dy * 8.0),
+      outerHoverScale: 1.0 + (0.04 * hoverT),
+      color: SariwaColors.brandPrimary,
     );
   }
 
