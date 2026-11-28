@@ -1,7 +1,7 @@
 import '../common/sariwa_scrollbar.dart';
+import '../common/user_account_menu.dart';
 import '../common/user_avatar.dart';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../constants/theme/app_colors.dart';
@@ -59,7 +59,7 @@ class _ProfilePopoverButtonState extends State<ProfilePopoverButton> {
         final screenWidth = mediaQuery.size.width;
         final screenHeight = mediaQuery.size.height;
 
-        const double menuWidth = 260.0;
+        const double menuWidth = 248.0;
         final left = offset.dx.clamp(12.0, screenWidth - menuWidth - 12.0);
 
         // Prefer opening upwards above the profile button
@@ -265,7 +265,9 @@ class _ProfilePopoverCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final displayName = user?.displayName ?? 'Guest Evaluator';
+    final displayName = user != null
+        ? formatUserTitleCase(user!.displayName)
+        : 'Guest Evaluator';
     final email = user?.email ?? 'Session active on device';
     final isAdmin = user?.isAdmin ?? false;
 
@@ -274,41 +276,36 @@ class _ProfilePopoverCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: SariwaColors.surfaceSlateSubtle,
+            color: Colors.black.withValues(alpha: 0.08),
             width: 1.0,
           ),
           boxShadow: [
             BoxShadow(
-              color: SariwaColors.inkSlate.withValues(alpha: 0.08),
+              color: Colors.black.withValues(alpha: 0.08),
               blurRadius: 24,
-              offset: const Offset(0, 10),
-              spreadRadius: -2,
+              offset: const Offset(0, 8),
             ),
             BoxShadow(
-              color: SariwaColors.brandGlow.withValues(alpha: 0.04),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-              spreadRadius: -2,
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
             ),
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-            child: SariwaScrollbar(
-              builder: (context, controller) => SingleChildScrollView(
-                controller: controller,
-                padding: const EdgeInsets.symmetric(vertical: 8),
+          borderRadius: BorderRadius.circular(16),
+          child: SariwaScrollbar(
+            builder: (context, controller) => SingleChildScrollView(
+              controller: controller,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Profile Header
+                  // Compact Identity Header
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -319,26 +316,26 @@ class _ProfilePopoverCard extends StatelessWidget {
                                 displayName,
                                 style: const TextStyle(
                                   fontFamily: 'Geist',
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                  letterSpacing: AppTypography.defaultLetterSpacing,
-                                  color: SariwaColors.textPrimaryDark,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.15,
+                                  color: Color(0xFF111111),
                                 ),
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
+                            const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
+                                horizontal: 7,
+                                vertical: 2,
                               ),
                               decoration: BoxDecoration(
                                 color: isAdmin
-                                    ? SariwaColors.colorPale
-                                    : isGuestUser
-                                        ? SariwaColors.warningBg
-                                        : SariwaColors.successBg,
-                                borderRadius: BorderRadius.circular(8),
+                                    ? const Color(0xFF111111)
+                                    : const Color(0xFFF5F5F7),
+                                borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 isAdmin
@@ -348,13 +345,11 @@ class _ProfilePopoverCard extends StatelessWidget {
                                         : 'Inspector',
                                 style: TextStyle(
                                   fontFamily: 'Geist',
-                                  fontSize: 12,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w500,
                                   color: isAdmin
-                                      ? SariwaColors.brandPrimary
-                                      : isGuestUser
-                                          ? SariwaColors.warningText
-                                          : SariwaColors.successText,
+                                      ? Colors.white
+                                      : const Color(0xFF525252),
                                 ),
                               ),
                             ),
@@ -366,68 +361,82 @@ class _ProfilePopoverCard extends StatelessWidget {
                           style: const TextStyle(
                             fontFamily: 'Geist',
                             fontSize: 12,
-                            fontWeight: FontWeight.w300,
-                            letterSpacing: AppTypography.defaultLetterSpacing,
-                            color: SariwaColors.textSecondaryDark,
+                            fontWeight: FontWeight.w400,
+                            letterSpacing: -0.1,
+                            color: Color(0xFF71717A),
                           ),
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
                   ),
 
-                  const Divider(height: 12, thickness: 1, color: SariwaColors.surfaceSlateWash),
-
-                  // Menu Option 1: Account Settings
-                  _PopoverMenuItem(
-                    key: const Key('popover_account_settings'),
-                    icon: CupertinoIcons.gear_alt,
-                    title: 'Account Settings',
-                    onTap: () => onNavSelected('Settings'),
+                  Container(
+                    height: 1,
+                    color: Colors.black.withValues(alpha: 0.06),
                   ),
 
-                  // Menu Option 2: How It Works
-                  _PopoverMenuItem(
-                    key: const Key('popover_how_it_works'),
-                    icon: CupertinoIcons.lightbulb,
-                    title: 'How It Works',
-                    onTap: () => onNavSelected('HowItWorks'),
-                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Menu Option 1: Account Settings
+                        _PopoverMenuItem(
+                          key: const Key('popover_account_settings'),
+                          icon: CupertinoIcons.gear_alt,
+                          title: 'Account Settings',
+                          onTap: () => onNavSelected('Settings'),
+                        ),
 
-                  // Menu Option 3: Help & FAQs
-                  _PopoverMenuItem(
-                    key: const Key('popover_help_faqs'),
-                    icon: CupertinoIcons.question_circle,
-                    title: 'Help & FAQs',
-                    onTap: () => onNavSelected('Help'),
-                  ),
+                        // Menu Option 2: How It Works
+                        _PopoverMenuItem(
+                          key: const Key('popover_how_it_works'),
+                          icon: CupertinoIcons.lightbulb,
+                          title: 'How It Works',
+                          onTap: () => onNavSelected('HowItWorks'),
+                        ),
 
-                  const Divider(height: 12, thickness: 1, color: SariwaColors.surfaceSlateWash),
-
-                  // Menu Option 4: Log Out / Sign In
-                  if (isGuestUser)
-                    _PopoverMenuItem(
-                      key: const Key('popover_sign_in'),
-                      icon: CupertinoIcons.arrow_right_circle,
-                      title: 'Sign In with Google',
-                      iconColor: SariwaColors.brandPrimary,
-                      textColor: SariwaColors.brandPrimary,
-                      hoverColor: const Color(0xFFF0FDFA),
-                      onTap: onSignIn,
-                    )
-                  else
-                    _PopoverMenuItem(
-                      key: const Key('popover_log_out'),
-                      icon: CupertinoIcons.square_arrow_right,
-                      title: 'Log Out',
-                      iconColor: SariwaColors.statusSpoiled,
-                      textColor: SariwaColors.statusSpoiled,
-                      hoverColor: SariwaColors.notFreshIconBg,
-                      onTap: onSignOut,
+                        // Menu Option 3: Help & FAQs
+                        _PopoverMenuItem(
+                          key: const Key('popover_help_faqs'),
+                          icon: CupertinoIcons.question_circle,
+                          title: 'Help & FAQs',
+                          onTap: () => onNavSelected('Help'),
+                        ),
+                      ],
                     ),
+                  ),
+
+                  Container(
+                    height: 1,
+                    color: Colors.black.withValues(alpha: 0.06),
+                  ),
+
+                  Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: isGuestUser
+                        ? _PopoverMenuItem(
+                            key: const Key('popover_sign_in'),
+                            icon: CupertinoIcons.arrow_right_circle,
+                            title: 'Sign In with Google',
+                            onTap: onSignIn,
+                          )
+                        : _PopoverMenuItem(
+                            key: const Key('popover_log_out'),
+                            icon: CupertinoIcons.square_arrow_right,
+                            title: 'Log Out',
+                            iconColor: const Color(0xFFDC2626),
+                            hoverIconColor: const Color(0xFFDC2626),
+                            textColor: const Color(0xFFDC2626),
+                            hoverColor: const Color(0xFFFEF2F2),
+                            onTap: onSignOut,
+                          ),
+                  ),
                 ],
               ),
-            ),
             ),
           ),
         ),
@@ -441,6 +450,7 @@ class _PopoverMenuItem extends StatefulWidget {
   final String title;
   final VoidCallback onTap;
   final Color? iconColor;
+  final Color? hoverIconColor;
   final Color? textColor;
   final Color? hoverColor;
 
@@ -450,6 +460,7 @@ class _PopoverMenuItem extends StatefulWidget {
     required this.title,
     required this.onTap,
     this.iconColor,
+    this.hoverIconColor,
     this.textColor,
     this.hoverColor,
   });
@@ -465,36 +476,52 @@ class _PopoverMenuItemState extends State<_PopoverMenuItem> {
   @override
   Widget build(BuildContext context) {
     final effectiveHover = _isHovered || _isFocused;
-    final defaultHover = SariwaColors.surfaceSlateTint;
-    final bg = effectiveHover ? (widget.hoverColor ?? defaultHover) : Colors.transparent;
+    final bg = effectiveHover
+        ? (widget.hoverColor ?? const Color(0xFFF5F5F7))
+        : Colors.transparent;
+    final effectiveIconColor = effectiveHover
+        ? (widget.hoverIconColor ?? const Color(0xFF111111))
+        : (widget.iconColor ?? const Color(0xFF525252));
 
     return FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
       onShowFocusHighlight: (val) => setState(() => _isFocused = val),
       onShowHoverHighlight: (val) => setState(() => _isHovered = val),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: widget.onTap,
-          child: Container(
-            color: bg,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          borderRadius: BorderRadius.circular(10),
+          hoverColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOutCubic,
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Row(
               children: [
                 Icon(
                   widget.icon,
                   size: 16,
-                  color: widget.iconColor ?? SariwaColors.inkSlateMuted,
+                  color: effectiveIconColor,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     widget.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: 'Geist',
-                      fontSize: 14,
-                      fontWeight: FontWeight.w400,
-                      letterSpacing: AppTypography.defaultLetterSpacing,
-                      color: widget.textColor ?? SariwaColors.textPrimaryDark,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: -0.1,
+                      color: widget.textColor ?? const Color(0xFF111111),
                     ),
                   ),
                 ),

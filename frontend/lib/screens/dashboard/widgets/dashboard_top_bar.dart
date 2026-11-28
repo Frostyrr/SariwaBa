@@ -4,7 +4,7 @@ import '../../../constants/theme/app_colors.dart';
 import '../../../constants/theme/app_typography.dart';
 import '../../../models/auth/user_model.dart';
 import '../../../widgets/common/app_button.dart';
-import 'dashboard_charts.dart';
+import '../../../widgets/common/user_account_menu.dart';
 
 class DashboardTopBar extends StatelessWidget {
   final bool isDesktop;
@@ -40,10 +40,6 @@ class DashboardTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final firstName = user != null
-        ? user!.displayName.split(' ').first
-        : 'Guest';
-
     return SelectionContainer.disabled(
       child: Container(
         height: 64,
@@ -185,92 +181,22 @@ class DashboardTopBar extends StatelessWidget {
 
             // Registered User Menu OR Guest Sign-In Pill
             if (user != null && !isGuest)
-              PopupMenuButton<String>(
+              UserAccountMenu(
+                user: user!,
+                showLabel: isDesktop,
                 tooltip: 'Account menu',
-                offset: const Offset(0, 44),
-                color: Colors.white,
-                surfaceTintColor: Colors.transparent,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(color: SariwaColors.borderLightTeal),
-                ),
-                onSelected: (val) {
-                  if (val == 'home') {
-                    onOpenHome();
-                  } else if (val == 'logout') {
-                    onSignOut();
-                  }
-                },
-                itemBuilder: (context) => [
-                  const PopupMenuItem(
-                    value: 'home',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.home_outlined,
-                          size: 17,
-                          color: SariwaColors.textSecondaryDark,
-                        ),
-                        SizedBox(width: 8),
-                        Text(
-                          'Return to Home',
-                          style: TextStyle(
-                            letterSpacing: -0.25,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: SariwaColors.textPrimaryDark,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'logout',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.logout_rounded,
-                          size: 17,
-                          color: SariwaColors.statusSpoiled,
-                        ),
-                        SizedBox(width: 8),
-                        Text(
-                          'Sign out',
-                          style: TextStyle(
-                            letterSpacing: -0.25,
-                            fontSize: 13,
-                            color: SariwaColors.statusSpoiled,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
+                primaryItems: [
+                  UserAccountMenuItem(
+                    icon: Icons.home_outlined,
+                    label: 'Home Page',
+                    onTap: onOpenHome,
                   ),
                 ],
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: SariwaColors.borderLightTeal),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      DashboardUserAvatar(user: user, size: 30),
-                      const SizedBox(width: 8),
-                      Text(
-                        firstName,
-                        style: const TextStyle(
-                          fontFamily: 'Geist',
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: -0.25,
-                          color: SariwaColors.textPrimaryDark,
-                        ),
-                      ),
-                    ],
-                  ),
+                signOutItem: UserAccountMenuItem(
+                  icon: Icons.logout_rounded,
+                  label: 'Sign out',
+                  isDestructive: true,
+                  onTap: onSignOut,
                 ),
               )
             else

@@ -1,5 +1,6 @@
 import '../models/classification/classification_result.dart';
-import 'csv_export_stub.dart' if (dart.library.html) 'csv_export_web.dart' as platform;
+import 'csv_export_stub.dart'
+    if (dart.library.js_interop) 'csv_export_web.dart' as platform;
 
 String _escapeCsv(String value) {
   if (value.contains(',') || value.contains('"') || value.contains('\n')) {

@@ -5,6 +5,7 @@ import '../../constants/config/app_breakpoints.dart';
 import '../../constants/theme/app_colors.dart';
 import '../../constants/theme/app_typography.dart';
 import '../../models/auth/user_model.dart';
+import '../common/user_account_menu.dart';
 
 class WebNavbar extends StatelessWidget {
   final VoidCallback onGetStarted;
@@ -466,249 +467,36 @@ class WebNavbar extends StatelessWidget {
   Widget _buildUserMenu(BuildContext context, bool isDesktop) {
     final currentUser = user!;
 
-    return PopupMenuButton<String>(
-      tooltip: 'Account details',
-      offset: const Offset(0, 48),
-      color: SariwaColors.cardSurfaceLight,
-      surfaceTintColor: Colors.transparent,
-      elevation: 4,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: SariwaColors.colorLine, width: 1),
-      ),
-      onSelected: (value) {
-        if (value == 'dashboard' && onDashboard != null) {
-          onDashboard!();
-        } else if (value == 'home' && onHome != null) {
-          onHome!();
-        } else if (value == 'logout' && onSignOut != null) {
-          onSignOut!();
-        }
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem<String>(
-          enabled: false,
-          child: Row(
-            children: [
-              _buildAvatar(size: 36),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      currentUser.displayName,
-                      style: const TextStyle(
-                        letterSpacing: -0.25,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: SariwaColors.textPrimaryDark,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      currentUser.email,
-                      style: const TextStyle(
-                        letterSpacing: -0.25,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w300,
-                        color: SariwaColors.textSecondaryDark,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+    return UserAccountMenu(
+      user: currentUser,
+      showLabel: isDesktop,
+      primaryItems: [
+        if (currentUser.isAdmin)
+          UserAccountMenuItem(
+            key: const Key('navbar_menu_admin_console'),
+            icon: CupertinoIcons.shield,
+            label: 'Admin Console',
+            onTap: () => onDashboard?.call(),
           ),
+        UserAccountMenuItem(
+          key: const Key('navbar_menu_dashboard'),
+          icon: CupertinoIcons.square_grid_2x2,
+          label: 'Dashboard',
+          onTap: () => onDashboard?.call(),
         ),
-        const PopupMenuDivider(),
-        if (currentUser.isAdmin) ...[
-          const PopupMenuItem<String>(
-            value: 'dashboard',
-            child: Row(
-              children: [
-                Icon(
-                  CupertinoIcons.shield_fill,
-                  size: 16,
-                  color: SariwaColors.brandPrimary,
-                ),
-                SizedBox(width: 12),
-                Text(
-                  'Admin Console',
-                  style: TextStyle(
-                    letterSpacing: -0.25,
-                    color: SariwaColors.brandPrimary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-        const PopupMenuItem<String>(
-          value: 'dashboard',
-          child: Row(
-            children: [
-              Icon(
-                CupertinoIcons.square_grid_2x2,
-                size: 16,
-                color: SariwaColors.brandPrimary,
-              ),
-              SizedBox(width: 12),
-              Text(
-                'Dashboard',
-                style: TextStyle(
-                  letterSpacing: -0.25,
-                  color: SariwaColors.textPrimaryDark,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const PopupMenuItem<String>(
-          value: 'home',
-          child: Row(
-            children: [
-              Icon(
-                CupertinoIcons.house,
-                size: 16,
-                color: SariwaColors.textSecondaryDark,
-              ),
-              SizedBox(width: 12),
-              Text(
-                'Home Page',
-                style: TextStyle(
-                  letterSpacing: -0.25,
-                  color: SariwaColors.textPrimaryDark,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(),
-        const PopupMenuItem<String>(
-          value: 'logout',
-          child: Row(
-            children: [
-              Icon(
-                CupertinoIcons.square_arrow_right,
-                size: 16,
-                color: SariwaColors.statusSpoiled,
-              ),
-              SizedBox(width: 12),
-              Text(
-                'Sign out',
-                style: TextStyle(
-                  letterSpacing: -0.25,
-                  color: SariwaColors.statusSpoiled,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
+        UserAccountMenuItem(
+          key: const Key('navbar_menu_home'),
+          icon: CupertinoIcons.house,
+          label: 'Home Page',
+          onTap: () => onHome?.call(),
         ),
       ],
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: isLight
-                ? SariwaColors.colorSurface
-                : SariwaColors.surfaceGlass,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: isLight ? SariwaColors.colorLine : SariwaColors.borderGlass,
-              width: 1,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildAvatar(size: 32),
-              if (isDesktop) ...[
-                const SizedBox(width: 8),
-                Text(
-                  currentUser.displayName.split(' ').first,
-                  style: TextStyle(
-                    letterSpacing: -0.25,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                    color: isLight
-                        ? SariwaColors.textPrimaryDark
-                        : SariwaColors.textPrimaryLight,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  CupertinoIcons.chevron_down,
-                  size: 12,
-                  color: isLight
-                      ? SariwaColors.textSecondaryDark
-                      : SariwaColors.textSecondaryLight,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAvatar({required double size}) {
-    final pictureUrl = user?.profilePicture;
-    final initial = (user?.displayName.isNotEmpty ?? false)
-        ? user!.displayName[0].toUpperCase()
-        : 'U';
-
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: SariwaColors.brandPrimary, width: 1.2),
-      ),
-      child: ClipOval(
-        child: pictureUrl != null && pictureUrl.isNotEmpty
-            ? Image.network(
-                pictureUrl,
-                webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-                width: size,
-                height: size,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return _buildAvatarFallback(size, initial);
-                },
-              )
-            : _buildAvatarFallback(size, initial),
-      ),
-    );
-  }
-
-  Widget _buildAvatarFallback(double size, String initial) {
-    return Container(
-      width: size,
-      height: size,
-      color: SariwaColors.brandPrimary,
-      child: Center(
-        child: Text(
-          initial,
-          style: TextStyle(
-            letterSpacing: -0.25,
-            color: Colors.white,
-            fontSize: size * 0.44,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
+      signOutItem: UserAccountMenuItem(
+        key: const Key('navbar_menu_sign_out'),
+        icon: CupertinoIcons.square_arrow_right,
+        label: 'Sign out',
+        isDestructive: true,
+        onTap: () => onSignOut?.call(),
       ),
     );
   }
