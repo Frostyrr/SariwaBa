@@ -120,7 +120,7 @@ class _AnalyticsPageSectionState extends State<AnalyticsPageSection> {
                                     content: Text(
                                       downloaded
                                           ? 'Exported ${history.length} scan records to CSV.'
-                                          : 'CSV export is available on Web.',
+                                          : 'Could not export CSV.',
                                     ),
                                   ),
                                 );
