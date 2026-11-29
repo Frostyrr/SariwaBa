@@ -354,13 +354,10 @@ def delete_account(request):
     # Clean up associated scan images
     try:
         from classification.models import ClassificationHistory
-        scans = list(ClassificationHistory.objects.filter(user=user))
-        for scan in scans:
-            if scan.image:
-                try:
-                    scan.image.delete(save=False)
-                except Exception:
-                    pass
+        from classification.services import delete_scan_image
+
+        for scan in ClassificationHistory.objects.filter(user=user):
+            delete_scan_image(scan)
     except Exception:
         pass
 
