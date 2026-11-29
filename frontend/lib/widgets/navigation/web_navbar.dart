@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../constants/config/app_breakpoints.dart';
@@ -50,24 +49,18 @@ class WebNavbar extends StatelessWidget {
               : SariwaColors.textSecondaryLight;
 
           return SelectionContainer.disabled(
-            child: ClipRect(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(
-                  sigmaX: isScrolled ? 12 : 0,
-                  sigmaY: isScrolled ? 12 : 0,
-                ),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOutCubic,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: isScrolled
-                        ? (isLight
-                            ? const Color(0xCCF5F5F7)
-                            : SariwaColors.bgAbyssDark.withValues(alpha: 0.85))
-                        : Colors.transparent,
-                  ),
-                  child: SafeArea(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: isScrolled
+                    ? (isLight
+                        ? const Color(0xF2F5F5F7)
+                        : SariwaColors.bgAbyssDark.withValues(alpha: 0.94))
+                    : Colors.transparent,
+              ),
+              child: SafeArea(
                     bottom: false,
                     child: Center(
                       child: ConstrainedBox(
@@ -206,21 +199,22 @@ class WebNavbar extends StatelessWidget {
                                           color: Color(0x1A171717),
                                         ),
                                         elevation: 0,
-                                        minimumSize: const Size(0, 38),
+                                        minimumSize: const Size(0, 44),
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 18,
+                                          horizontal: 22,
+                                          vertical: 10,
                                         ),
                                         shape: const StadiumBorder(),
                                         textStyle: const TextStyle(
                                           fontFamily: AppTypography.fontFamily,
-                                          fontSize: 13.5,
+                                          fontSize: 14.5,
                                           fontWeight: FontWeight.w500,
                                           letterSpacing: -0.1,
                                         ),
                                       ),
                                       child: const Text('Log in'),
                                     ),
-                                    const SizedBox(width: 8),
+                                    const SizedBox(width: 10),
                                     FilledButton(
                                       onPressed: onDownloads ?? onGetStarted,
                                       style: FilledButton.styleFrom(
@@ -228,14 +222,15 @@ class WebNavbar extends StatelessWidget {
                                             const Color(0xFF111111),
                                         foregroundColor: Colors.white,
                                         elevation: 0,
-                                        minimumSize: const Size(0, 38),
+                                        minimumSize: const Size(0, 44),
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 18,
+                                          horizontal: 22,
+                                          vertical: 10,
                                         ),
                                         shape: const StadiumBorder(),
                                         textStyle: const TextStyle(
                                           fontFamily: AppTypography.fontFamily,
-                                          fontSize: 13.5,
+                                          fontSize: 14.5,
                                           fontWeight: FontWeight.w500,
                                           letterSpacing: -0.1,
                                         ),
@@ -256,8 +251,6 @@ class WebNavbar extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
-            ),
           );
         },
       ),

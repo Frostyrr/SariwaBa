@@ -1397,6 +1397,7 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   const Expanded(
                     flex: 3,
                     child: Text(
@@ -1540,21 +1541,29 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      _buildScanCropThumbnail(scan),
-                      const SizedBox(width: 12),
                       Expanded(
                         flex: 3,
-                        child: Text(
-                          _formatDesktopScanTitle(scanId),
-                          style: TextStyle(
-                            fontFamily: AppTypography.fontFamily,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            letterSpacing: -0.2,
-                            color: isSelected
-                                ? SariwaColors.brandPrimary
-                                : SariwaColors.inkSlate,
-                          ),
+                        child: Row(
+                          children: [
+                            _buildScanCropThumbnail(scan),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                _formatDesktopScanTitle(scanId),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: AppTypography.fontFamily,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  letterSpacing: -0.2,
+                                  color: isSelected
+                                      ? SariwaColors.brandPrimary
+                                      : SariwaColors.inkSlate,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       Expanded(
