@@ -1,22 +1,36 @@
 <img width="1376" height="340" alt="Sariwaba with bg - Copy" src="https://github.com/user-attachments/assets/ca9fc460-8111-4b55-a4e2-b7214ce663c2" />
 
-## SariwaBa? — Fish Freshness Classification System
+## SariwaBa? — Tilapia Freshness Classification System
 
-> **SariwaBa?** (_"Is it fresh?"_) is an intelligent seafood quality assessment platform powered by deep learning and computer vision. The system provides instantaneous, standardized freshness ratings by analyzing visual cues such as eye cornea clarity, branchial gill pigmentation, and body surface texture.
+> **SariwaBa?** (_"Is it fresh?"_) is a cross-platform mobile and web decision-support application powered by computer vision and deep learning. Built for household buyers and small-scale fish vendors, it provides preliminary **Fresh** or **Not Fresh** Tilapia screening from smartphone photos of the **eye** or **exposed gill**—backed by automatic whole-fish eye localization and strict input validation.
+
+> **Scope Note:** SariwaBa? is a preliminary visual screening tool for **Tilapia** only. Model confidence scores reflect visual classification certainty and are **not** a species guarantee, remaining shelf-life estimate, or food-safety certification.
 
 ---
 
 ## System Highlights
 
-- **Instant AI Inference:** Rapid image evaluation
-- **Sensory Detection:** Multi-feature inspection assessing eye cloudiness, gill redness, and scale sheen.
-- **Standardized Grading:** Clear, objective classification metrics:
-  - 🟢 **Grade A (Fresh)**
-  - 🟡 **Grade B (Moderate)**
-  - 🔴 **Grade C (Spoiled)**
-- **Direct Social Authentication:** 1-click authentication with Google
-- **Permanent Scan Archive:** Account holders maintain complete lifetime scan histories, quality trends, and exportable audit logs (with instant guest access for trial evaluations).
-- **Admin Dashboard:** Full monitoring suite featuring live telemetry, volume analytics, sensory precision benchmarks, and a user directory.
+- **Three-Model Visual Screening Pipeline:**
+  - **Eye Finder (YOLOv8n — Model C):** Automatically locates visible Tilapia eyes in whole-fish and multi-fish tray photos and generates selectable square crop previews (`Detected Eyes` gallery).
+  - **Input Suitability Gate (MobileNetV3-Small — Model A):** Screens uploads before classification (`eye`, `gill`, `whole_tilapia`, `unsupported` at a `0.85` confidence threshold) to block non-fish objects, red market trays, blurry uploads, region mismatches, and uncropped whole fish with actionable recovery prompts.
+  - **Binary Freshness Classifier (MobileNetV3-Small — Model B):** Classifies verified Tilapia eye and exposed-gill close-ups as **Fresh** or **Not Fresh** (with a `0.55` borderline-uncertainty guard).
+- **Flexible Scanning & Cropping:** Supports single-image and sequential batch uploads, `Auto` / `Eye` / `Exposed Gill` inspection modes, interactive eye selection, and a `1:1` manual square cropper.
+- **Google Sign-In & Guest Mode:** 1-click Google OAuth 2.0 authentication for persistent PostgreSQL scan history, plus instant Guest mode with local session caching.
+- **CSV History Export:** Export scan history directly to CSV on both Web and Android.
+- **Runtime API Configuration:** Configure custom backend server URLs directly from the mobile welcome screen for flexible local/LAN demos.
+- **Admin Console & Telemetry:** Role-based dashboard featuring live scan analytics, rejection telemetry, system health, user management, and append-only audit logs.
+
+---
+
+## Technology Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Web & Mobile Frontend** | Flutter, Dart, Riverpod |
+| **Authentication** | Google OAuth 2.0 |
+| **Backend API** | Django, Django REST Framework (DRF) |
+| **Computer Vision & ML** | PyTorch, Torchvision (`MobileNetV3-Small`), Ultralytics (`YOLOv8n`), Pillow / `pillow-heif` |
+| **Database & Deployment** | PostgreSQL, Docker, Docker Compose |
 
 ---
 
@@ -61,7 +75,7 @@ python manage.py migrate
 python manage.py runserver
 ```
 
-#### 2. Frontend (Flutter Web):
+#### 2. Frontend (Flutter Web & Mobile):
 
 ```bash
 # Navigate to frontend directory
@@ -99,14 +113,3 @@ flutter run -d chrome --web-port 7357 --dart-define=GOOGLE_WEB_CLIENT_ID=YOUR_WE
 After changing frontend OAuth configuration, restart Flutter or rebuild the
 served web files and reload the page. After changing `backend/.env`, recreate
 the backend with `docker compose up -d --force-recreate backend`.
-
-## Technology Stack
-
-| Layer              | Technologies                                                     |
-| :----------------- | :--------------------------------------------------------------- |
-| **Web Frontend**   | Flutter Dart                                                     |
-| **Mobile App**     | Flutter, Dart                                                    |
-| **Authentication** | Google OAuth                                                     |
-| **Backend & ML**   | Django, Computer Vision, Deep Learning (Eye/Gill Classification) |
-
----
