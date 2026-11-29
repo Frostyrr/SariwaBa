@@ -507,8 +507,9 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
             ),
           )
         else
-          FilledButton(
-            key: const Key('current_scan_check_freshness_button'),
+          _CheckFreshnessButton(
+            isClassifying: state.isClassifying,
+            processingStage: state.processingStage,
             onPressed: state.isClassifying
                 ? null
                 : () async {
@@ -518,47 +519,6 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
                     }
                     await controller.classify();
                   },
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF111111),
-              foregroundColor: Colors.white,
-              disabledBackgroundColor: const Color(0xFF404040),
-              disabledForegroundColor: Colors.white70,
-              elevation: 0,
-              minimumSize: const Size(double.infinity, 48),
-              shape: const StadiumBorder(),
-              textStyle: const TextStyle(
-                fontFamily: 'Geist',
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                letterSpacing: -0.1,
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (state.isClassifying)
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                else
-                  const Icon(
-                    CupertinoIcons.sparkles,
-                    size: 16,
-                    color: Colors.white,
-                  ),
-                const SizedBox(width: 8),
-                Text(
-                  state.isClassifying
-                      ? (state.processingStage ?? 'Checking...')
-                      : 'Check freshness',
-                ),
-              ],
-            ),
           ),
       ],
     );
@@ -1893,6 +1853,176 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CheckFreshnessButton extends StatefulWidget {
+  final bool isClassifying;
+  final String? processingStage;
+  final VoidCallback? onPressed;
+
+  const _CheckFreshnessButton({
+    required this.isClassifying,
+    required this.processingStage,
+    required this.onPressed,
+  });
+
+  @override
+  State<_CheckFreshnessButton> createState() => _CheckFreshnessButtonState();
+}
+
+class _CheckFreshnessButtonState extends State<_CheckFreshnessButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _shimmerController;
+
+  @override
+  void initState() {
+    super.initState();
+    _shimmerController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    );
+    _syncShimmer();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncShimmer();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CheckFreshnessButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isClassifying != widget.isClassifying) {
+      _syncShimmer();
+    }
+  }
+
+  void _syncShimmer() {
+    final disableAnimations =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (widget.isClassifying && !disableAnimations) {
+      if (!_shimmerController.isAnimating) {
+        _shimmerController.repeat();
+      }
+    } else if (_shimmerController.isAnimating) {
+      _shimmerController.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _shimmerController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final disableAnimations =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final labelText = widget.isClassifying
+        ? (widget.processingStage ?? 'Checking freshness...')
+        : 'Check freshness';
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          FilledButton(
+            key: const Key('current_scan_check_freshness_button'),
+            onPressed: widget.onPressed,
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF111111),
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: const Color(0xFF262626),
+              disabledForegroundColor: Colors.white,
+              elevation: 0,
+              minimumSize: const Size(double.infinity, 48),
+              shape: const StadiumBorder(),
+              textStyle: const TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                letterSpacing: -0.1,
+              ),
+            ),
+            child: AnimatedSwitcher(
+              duration: disableAnimations
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.12),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: Row(
+                key: ValueKey('${widget.isClassifying}_$labelText'),
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (widget.isClassifying)
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      ),
+                    )
+                  else
+                    const Icon(
+                      CupertinoIcons.sparkles,
+                      size: 16,
+                      color: Colors.white,
+                    ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      labelText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (widget.isClassifying && !disableAnimations)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: _shimmerController,
+                  builder: (context, _) {
+                    final sweep = _shimmerController.value * 2.4 - 1.2;
+                    return DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment(sweep - 0.45, 0),
+                          end: Alignment(sweep + 0.45, 0),
+                          colors: [
+                            Colors.white.withValues(alpha: 0.0),
+                            const Color(0xFF0D9488).withValues(alpha: 0.20),
+                            Colors.white.withValues(alpha: 0.0),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
         ],
       ),
     );

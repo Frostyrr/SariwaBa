@@ -16,6 +16,9 @@ Including another URLconf
 """
 
 
+import json
+from pathlib import Path
+
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
@@ -33,11 +36,41 @@ def health_check(request):
         "status": "ok"
     })
 
+
+def latest_android_release(request):
+    """Serve metadata for the latest self-hosted Android APK in media/apk/."""
+    apk_dir = Path(settings.MEDIA_ROOT) / "apk"
+    apk_file = apk_dir / "app-release.apk"
+    version_file = apk_dir / "version.json"
+
+    if not apk_file.is_file() or not version_file.is_file():
+        return JsonResponse({"available": False})
+
+    try:
+        meta = json.loads(version_file.read_text(encoding="utf-8"))
+        version_code = int(meta.get("version_code", 0))
+        version_name = str(meta.get("version_name", "1.0.0"))
+        notes = str(meta.get("notes", ""))
+    except Exception:
+        return JsonResponse({"available": False})
+
+    if version_code <= 0:
+        return JsonResponse({"available": False})
+
+    return JsonResponse({
+        "available": True,
+        "version_code": version_code,
+        "version_name": version_name,
+        "notes": notes,
+        "apk_url": f"{settings.MEDIA_URL}apk/app-release.apk",
+    })
+
 urlpatterns = [
     path('admin/', admin.site.urls),
 
     # Health Check
     path('health/', health_check, name='health-check'),
+    path('api/v1/app/latest/', latest_android_release, name='app-latest-release'),
 
     # DRF Swagger View
     path('api/schema/', SpectacularAPIView.as_view(), name='schema',),
