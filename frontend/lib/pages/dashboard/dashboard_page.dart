@@ -14,6 +14,7 @@ import '../../controllers/auth/auth_controller.dart';
 import '../../controllers/classification/classification_controller.dart';
 import '../../models/classification/classification_result.dart';
 import '../../services/classification/classification_service.dart';
+import '../../services/update/app_update_service.dart';
 
 import '../../constants/config/app_breakpoints.dart';
 import '../../constants/config/platform_env.dart';
@@ -157,6 +158,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       if (ref.read(authControllerProvider).isAuthenticated) {
         ref.read(classificationControllerProvider.notifier).loadHistory();
       }
+      AppUpdateService.checkAndPromptIfAvailable(context);
     });
   }
 

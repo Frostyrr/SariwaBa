@@ -10,6 +10,7 @@ import '../../constants/theme/app_colors.dart';
 import '../../constants/theme/app_typography.dart';
 import '../../controllers/auth/auth_controller.dart';
 import '../../services/storage/token_storage.dart';
+import '../../services/update/app_update_service.dart';
 import '../../widgets/auth/google_auth_button.dart';
 import '../../widgets/common/concentric_teal_ripples.dart';
 
@@ -32,6 +33,16 @@ class MobileWelcomePage extends ConsumerStatefulWidget {
 }
 
 class _MobileWelcomePageState extends ConsumerState<MobileWelcomePage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        AppUpdateService.checkAndPromptIfAvailable(context);
+      }
+    });
+  }
+
   Future<void> _openServerUrlDialog() async {
     final controller = TextEditingController(text: AppConfig.apiBaseUrl);
     final updated = await showDialog<String>(

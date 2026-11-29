@@ -1210,10 +1210,15 @@ class ClassificationController extends StateNotifier<ClassificationState> {
         : 'tilapia_${region.apiValue}_crop.${isPng ? 'png' : (isWebpHeader(bytesToSubmit) ? 'webp' : (isHeicHeader(bytesToSubmit) ? 'heic' : 'jpg'))}';
 
     final requestId = ++_activeRequestId;
+    final stageLabel = switch (region) {
+      AnatomicalRegion.eye => 'Checking eye freshness...',
+      AnatomicalRegion.gill => 'Checking gill freshness...',
+      AnatomicalRegion.auto => 'Checking freshness...',
+    };
 
     state = state.copyWith(
       isClassifying: true,
-      processingStage: 'Analyzing image...',
+      processingStage: stageLabel,
       clearResult: true,
       clearError: true,
       clearSuccess: true,
