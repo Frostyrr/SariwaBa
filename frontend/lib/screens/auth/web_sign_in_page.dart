@@ -7,6 +7,7 @@ import '../../constants/theme/app_colors.dart';
 import '../../constants/theme/app_typography.dart';
 import '../../controllers/auth/auth_controller.dart';
 import '../../widgets/auth/google_auth_button.dart';
+import '../../widgets/common/ambient_stage_backdrop.dart';
 import '../../widgets/common/concentric_teal_ripples.dart';
 import '../../widgets/common/staggered_reveal.dart';
 
@@ -32,7 +33,7 @@ class WebSignInPage extends ConsumerWidget {
     final authState = ref.watch(authControllerProvider);
     final size = MediaQuery.sizeOf(context);
     final vh = size.height;
-    final isDesktopSplit = size.width >= 768;
+    final isDesktopSplit = size.width >= 960;
     final isCompact = size.width < 520;
 
     final signInCard = ConstrainedBox(
@@ -69,28 +70,13 @@ class WebSignInPage extends ConsumerWidget {
           fit: StackFit.expand,
           children: [
             // Subtle radial-masked monochrome dot-grid stage
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ShaderMask(
-                  shaderCallback: (bounds) => const RadialGradient(
-                    center: Alignment.center,
-                    radius: 0.68,
-                    colors: [
-                      Colors.white,
-                      Colors.white,
-                      Colors.transparent,
-                    ],
-                    stops: [0.0, 0.54, 1.0],
-                  ).createShader(bounds),
-                  blendMode: BlendMode.dstIn,
-                  child: const CustomPaint(
-                    painter: _SignInDotGridPainter(
-                      spacing: 20.0,
-                      dotRadius: 1.15,
-                      color: Color(0x09000000), // Colors.black.withOpacity(0.035)
-                    ),
-                  ),
-                ),
+            const Positioned.fill(
+              child: MonochromeDotGrid(
+                spacing: 20.0,
+                dotRadius: 1.15,
+                color: Color(0x09000000),
+                maskRadius: 0.68,
+                maskStops: [0.0, 0.54, 1.0],
               ),
             ),
 
@@ -799,35 +785,4 @@ class _HomePillButtonState extends State<_HomePillButton> {
       ),
     );
   }
-}
-
-class _SignInDotGridPainter extends CustomPainter {
-  final double spacing;
-  final double dotRadius;
-  final Color color;
-
-  const _SignInDotGridPainter({
-    required this.spacing,
-    required this.dotRadius,
-    required this.color,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    for (double y = spacing / 2; y < size.height; y += spacing) {
-      for (double x = spacing / 2; x < size.width; x += spacing) {
-        canvas.drawCircle(Offset(x, y), dotRadius, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _SignInDotGridPainter oldDelegate) =>
-      oldDelegate.spacing != spacing ||
-      oldDelegate.dotRadius != dotRadius ||
-      oldDelegate.color != color;
 }

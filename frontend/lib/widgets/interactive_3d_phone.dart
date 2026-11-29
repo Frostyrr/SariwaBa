@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../constants/theme/app_colors.dart';
 import '../constants/theme/app_typography.dart';
+import 'common/ambient_stage_backdrop.dart';
 import 'common/concentric_teal_ripples.dart';
 
 /// Displays a pre-rendered transparent 3D phone mockup on a minimalist dot-grid stage
@@ -320,25 +321,11 @@ class _Interactive3DPhoneState extends State<Interactive3DPhone>
           SizedBox(
             width: width,
             height: height * 0.92,
-            child: ShaderMask(
-              shaderCallback: (bounds) => const RadialGradient(
-                center: Alignment.center,
-                radius: 0.55,
-                colors: [
-                  Colors.white,
-                  Colors.white,
-                  Colors.transparent,
-                ],
-                stops: [0.0, 0.55, 1.0],
-              ).createShader(bounds),
-              blendMode: BlendMode.dstIn,
-              child: const CustomPaint(
-                painter: _DotGridPainter(
-                  spacing: 20.0,
-                  dotRadius: 1.15,
-                  color: Color(0x0A000000), // Colors.black.withOpacity(0.04)
-                ),
-              ),
+            child: const MonochromeDotGrid(
+              spacing: 20.0,
+              dotRadius: 1.15,
+              color: Color(0x0A000000),
+              maskRadius: 0.55,
             ),
           ),
         ],
@@ -442,35 +429,4 @@ class _Interactive3DPhoneState extends State<Interactive3DPhone>
       ),
     );
   }
-}
-
-class _DotGridPainter extends CustomPainter {
-  final double spacing;
-  final double dotRadius;
-  final Color color;
-
-  const _DotGridPainter({
-    required this.spacing,
-    required this.dotRadius,
-    required this.color,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    for (double y = spacing / 2; y < size.height; y += spacing) {
-      for (double x = spacing / 2; x < size.width; x += spacing) {
-        canvas.drawCircle(Offset(x, y), dotRadius, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DotGridPainter oldDelegate) =>
-      oldDelegate.spacing != spacing ||
-      oldDelegate.dotRadius != dotRadius ||
-      oldDelegate.color != color;
 }

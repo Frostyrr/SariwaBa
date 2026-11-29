@@ -17,6 +17,27 @@ from .permissions import IsAdminRole
 from .views import _serialize_user
 
 
+def _parse_int_param(raw_value, default, *, min_value=None, max_value=None):
+    """Safely parse integer query parameters without raising 500 on malformed input."""
+    try:
+        parsed = int(raw_value)
+    except (TypeError, ValueError):
+        parsed = default
+    if min_value is not None:
+        parsed = max(parsed, min_value)
+    if max_value is not None:
+        parsed = min(parsed, max_value)
+    return parsed
+
+
+def _get_or_create_profile(target_user):
+    profile, _ = UserProfile.objects.get_or_create(
+        user=target_user,
+        defaults={"google_id": f"local-{target_user.id}"},
+    )
+    return profile
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated, IsAdminRole])
 def admin_stats(request):
@@ -28,56 +49,85 @@ def admin_stats(request):
     twenty_four_hours_ago = now - datetime.timedelta(hours=24)
     seven_days_ago = now - datetime.timedelta(days=7)
 
-    # Classification History Counts
-    all_scans = ClassificationHistory.objects.all()
-    total_scans = all_scans.count()
-    scans_today = all_scans.filter(created_at__gte=twenty_four_hours_ago).count()
-    scans_7_days = all_scans.filter(created_at__gte=seven_days_ago).count()
+    # Single conditional aggregate for ClassificationHistory metrics
+    scan_stats = ClassificationHistory.objects.aggregate(
+        total_scans=models.Count("scan_id"),
+        scans_today=models.Count("scan_id", filter=models.Q(created_at__gte=twenty_four_hours_ago)),
+        scans_7_days=models.Count("scan_id", filter=models.Q(created_at__gte=seven_days_ago)),
+        fresh_count=models.Count("scan_id", filter=models.Q(label="Fresh")),
+        not_fresh_count=models.Count("scan_id", filter=models.Q(label="Not Fresh")),
+        eye_scans=models.Count("scan_id", filter=models.Q(region_type="eye")),
+        gill_scans=models.Count("scan_id", filter=models.Q(region_type="gill")),
+        avg_confidence=models.Avg("confidence"),
+        fresh_avg_confidence=models.Avg("confidence", filter=models.Q(label="Fresh")),
+        not_fresh_avg_confidence=models.Avg("confidence", filter=models.Q(label="Not Fresh")),
+        active_inspectors_today=models.Count(
+            "user",
+            distinct=True,
+            filter=models.Q(created_at__gte=twenty_four_hours_ago),
+        ),
+    )
 
-    fresh_count = all_scans.filter(label="Fresh").count()
-    not_fresh_count = all_scans.filter(label="Not Fresh").count()
+    total_scans = scan_stats["total_scans"] or 0
+    scans_today = scan_stats["scans_today"] or 0
+    scans_7_days = scan_stats["scans_7_days"] or 0
+    fresh_count = scan_stats["fresh_count"] or 0
+    not_fresh_count = scan_stats["not_fresh_count"] or 0
     freshness_rate = round((fresh_count / total_scans * 100), 2) if total_scans > 0 else 0.0
+    eye_scans = scan_stats["eye_scans"] or 0
+    gill_scans = scan_stats["gill_scans"] or 0
+    avg_confidence = round(scan_stats["avg_confidence"] or 0.0, 4)
+    fresh_avg_confidence = round(scan_stats["fresh_avg_confidence"] or 0.0, 4)
+    not_fresh_avg_confidence = round(scan_stats["not_fresh_avg_confidence"] or 0.0, 4)
+    active_inspectors_today = scan_stats["active_inspectors_today"] or 0
 
-    eye_scans = all_scans.filter(region_type="eye").count()
-    gill_scans = all_scans.filter(region_type="gill").count()
+    # Single conditional aggregate for ClassificationTelemetryLog counts
+    telemetry_stats = ClassificationTelemetryLog.objects.aggregate(
+        total_requests=models.Count("id"),
+        total_rejections=models.Count("id", filter=models.Q(status__startswith="REJECTED_")),
+        total_errors=models.Count("id", filter=models.Q(status__startswith="ERROR_")),
+        unsupported_type=models.Count("id", filter=models.Q(status="REJECTED_UNSUPPORTED_TYPE")),
+        dimensions=models.Count("id", filter=models.Q(status="REJECTED_DIMENSIONS")),
+        size=models.Count("id", filter=models.Q(status="REJECTED_SIZE")),
+        corrupted=models.Count("id", filter=models.Q(status="REJECTED_CORRUPTED")),
+        empty=models.Count("id", filter=models.Q(status="REJECTED_EMPTY")),
+        invalid_region=models.Count("id", filter=models.Q(status="REJECTED_INVALID_REGION")),
+        assessment=models.Count("id", filter=models.Q(status="REJECTED_ASSESSMENT")),
+    )
 
-    # Confidence metrics
-    avg_confidence_data = all_scans.aggregate(avg=models.Avg("confidence"))
-    avg_confidence = round(avg_confidence_data["avg"] or 0.0, 4)
-
-    fresh_avg_data = all_scans.filter(label="Fresh").aggregate(avg=models.Avg("confidence"))
-    fresh_avg_confidence = round(fresh_avg_data["avg"] or 0.0, 4)
-
-    not_fresh_avg_data = all_scans.filter(label="Not Fresh").aggregate(avg=models.Avg("confidence"))
-    not_fresh_avg_confidence = round(not_fresh_avg_data["avg"] or 0.0, 4)
-
-    # Telemetry Log Metrics (Rejection & Latency)
-    all_telemetry = ClassificationTelemetryLog.objects.all()
-    total_telemetry_requests = all_telemetry.count()
-
-    rejections = all_telemetry.filter(status__startswith="REJECTED_")
-    total_rejections = rejections.count()
-    rejection_rate = round((total_rejections / total_telemetry_requests * 100), 2) if total_telemetry_requests > 0 else 0.0
-
+    total_telemetry_requests = telemetry_stats["total_requests"] or 0
+    total_rejections = telemetry_stats["total_rejections"] or 0
+    rejection_rate = (
+        round((total_rejections / total_telemetry_requests * 100), 2)
+        if total_telemetry_requests > 0
+        else 0.0
+    )
     rejections_by_reason = {
-        "unsupported_type": all_telemetry.filter(status="REJECTED_UNSUPPORTED_TYPE").count(),
-        "dimensions": all_telemetry.filter(status="REJECTED_DIMENSIONS").count(),
-        "size": all_telemetry.filter(status="REJECTED_SIZE").count(),
-        "corrupted": all_telemetry.filter(status="REJECTED_CORRUPTED").count(),
-        "empty": all_telemetry.filter(status="REJECTED_EMPTY").count(),
-        "invalid_region": all_telemetry.filter(status="REJECTED_INVALID_REGION").count(),
-        "assessment": all_telemetry.filter(status="REJECTED_ASSESSMENT").count(),
+        "unsupported_type": telemetry_stats["unsupported_type"] or 0,
+        "dimensions": telemetry_stats["dimensions"] or 0,
+        "size": telemetry_stats["size"] or 0,
+        "corrupted": telemetry_stats["corrupted"] or 0,
+        "empty": telemetry_stats["empty"] or 0,
+        "invalid_region": telemetry_stats["invalid_region"] or 0,
+        "assessment": telemetry_stats["assessment"] or 0,
     }
-
-    errors = all_telemetry.filter(status__startswith="ERROR_")
-    total_errors = errors.count()
-    error_rate = round((total_errors / total_telemetry_requests * 100), 2) if total_telemetry_requests > 0 else 0.0
+    total_errors = telemetry_stats["total_errors"] or 0
+    error_rate = (
+        round((total_errors / total_telemetry_requests * 100), 2)
+        if total_telemetry_requests > 0
+        else 0.0
+    )
 
     # Latency percentiles
-    successful_telemetry = all_telemetry.filter(status="SUCCESS", latency_ms__isnull=False).order_by("latency_ms")
-    success_count = successful_telemetry.count()
-    if success_count > 0:
-        latencies = list(successful_telemetry.values_list("latency_ms", flat=True))
+    latencies = list(
+        ClassificationTelemetryLog.objects.filter(
+            status="SUCCESS",
+            latency_ms__isnull=False,
+        )
+        .order_by("latency_ms")
+        .values_list("latency_ms", flat=True)
+    )
+    if latencies:
         avg_latency = round(sum(latencies) / len(latencies), 2)
         median_latency = round(latencies[len(latencies) // 2], 2)
         p95_index = min(int(len(latencies) * 0.95), len(latencies) - 1)
@@ -87,11 +137,7 @@ def admin_stats(request):
         median_latency = 0.0
         p95_latency = 0.0
 
-    # Inspector metrics
     total_inspectors = User.objects.count()
-    active_inspectors_today = all_scans.filter(
-        created_at__gte=twenty_four_hours_ago
-    ).values("user").distinct().count()
 
     return Response({
         "totals": {
@@ -227,7 +273,7 @@ def admin_update_user_role(request, user_id):
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    profile = target_user.profile
+    profile = _get_or_create_profile(target_user)
     profile.role = new_role
     profile.save()
 
@@ -270,7 +316,7 @@ def admin_toggle_suspension(request, user_id):
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    profile = target_user.profile
+    profile = _get_or_create_profile(target_user)
     explicit_suspend = request.data.get("is_suspended")
     if explicit_suspend is not None:
         profile.is_suspended = bool(explicit_suspend)
@@ -371,7 +417,7 @@ def admin_security(request):
         })
 
     # Read recent logs (limit 100)
-    limit = min(int(request.query_params.get("limit", 50)), 100)
+    limit = _parse_int_param(request.query_params.get("limit", 50), 50, min_value=1, max_value=100)
     recent_logs = []
     for log in all_logs[:limit]:
         recent_logs.append({
@@ -481,8 +527,8 @@ def admin_audits(request):
     label_filter = request.query_params.get("label", "").strip()
     search = request.query_params.get("search", "").strip()
 
-    limit = min(int(request.query_params.get("limit", 50)), 100)
-    offset = max(int(request.query_params.get("offset", 0)), 0)
+    limit = _parse_int_param(request.query_params.get("limit", 50), 50, min_value=1, max_value=100)
+    offset = _parse_int_param(request.query_params.get("offset", 0), 0, min_value=0)
 
     audits = ClassificationHistory.objects.select_related("user").order_by("-created_at")
 
