@@ -35,7 +35,6 @@ class ProfilePopoverButton extends StatefulWidget {
 class _ProfilePopoverButtonState extends State<ProfilePopoverButton> {
   final GlobalKey _buttonKey = GlobalKey();
   bool _isOpen = false;
-  bool _isButtonHovered = false;
 
   void _togglePopover() {
     if (_isOpen) return;
@@ -137,30 +136,30 @@ class _ProfilePopoverButtonState extends State<ProfilePopoverButton> {
     if (widget.isCollapsed) {
       return Center(
         child: Tooltip(
-          message: widget.isGuestUser ? 'Guest Mode (Click for menu)' : '$displayName (Click for menu)',
+          message: widget.isGuestUser
+              ? 'Guest Mode (Click for menu)'
+              : '$displayName (Click for menu)',
           preferBelow: false,
-          child: MouseRegion(
-            onEnter: (_) => setState(() => _isButtonHovered = true),
-            onExit: (_) => setState(() => _isButtonHovered = false),
+          child: Material(
+            color: _isOpen ? const Color(0xFFF5F5F7) : Colors.transparent,
+            shape: CircleBorder(
+              side: BorderSide(
+                color: _isOpen
+                    ? Colors.black.withValues(alpha: 0.12)
+                    : Colors.transparent,
+                width: 1.0,
+              ),
+            ),
             child: InkWell(
               key: _buttonKey,
               onTap: _togglePopover,
-              borderRadius: BorderRadius.circular(20),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
+              customBorder: const CircleBorder(),
+              mouseCursor: SystemMouseCursors.click,
+              hoverColor: const Color(0xFFF5F5F7),
+              splashColor: Colors.black.withValues(alpha: 0.04),
+              highlightColor: Colors.transparent,
+              child: Padding(
                 padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _isOpen || _isButtonHovered
-                      ? SariwaColors.brandPrimary.withValues(alpha: 0.16)
-                      : Colors.transparent,
-                  border: Border.all(
-                    color: _isOpen
-                        ? SariwaColors.brandPrimary.withValues(alpha: 0.4)
-                        : Colors.transparent,
-                    width: 1.5,
-                  ),
-                ),
                 child: UserAvatar(user: widget.user, radius: 18),
               ),
             ),
@@ -169,32 +168,27 @@ class _ProfilePopoverButtonState extends State<ProfilePopoverButton> {
       );
     }
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isButtonHovered = true),
-      onExit: (_) => setState(() => _isButtonHovered = false),
+    return Material(
+      color: _isOpen ? const Color(0xFFF5F5F7) : Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: _isOpen
+              ? Colors.black.withValues(alpha: 0.10)
+              : Colors.transparent,
+          width: 1.0,
+        ),
+      ),
       child: InkWell(
         key: _buttonKey,
         onTap: _togglePopover,
         borderRadius: BorderRadius.circular(12),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+        mouseCursor: SystemMouseCursors.click,
+        hoverColor: const Color(0xFFF5F5F7),
+        splashColor: Colors.black.withValues(alpha: 0.04),
+        highlightColor: Colors.transparent,
+        child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: _isOpen
-                ? SariwaColors.brandPrimary.withValues(alpha: 0.12)
-                : _isButtonHovered
-                    ? SariwaColors.cardSurfaceLight.withValues(alpha: 0.6)
-                    : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: _isOpen
-                  ? SariwaColors.brandPrimary.withValues(alpha: 0.3)
-                  : _isButtonHovered
-                      ? SariwaColors.surfaceSlateSubtle
-                      : Colors.transparent,
-              width: 1.0,
-            ),
-          ),
           child: Row(
             children: [
               UserAvatar(user: widget.user, radius: 17),
@@ -476,33 +470,26 @@ class _PopoverMenuItemState extends State<_PopoverMenuItem> {
   @override
   Widget build(BuildContext context) {
     final effectiveHover = _isHovered || _isFocused;
-    final bg = effectiveHover
-        ? (widget.hoverColor ?? const Color(0xFFF5F5F7))
-        : Colors.transparent;
     final effectiveIconColor = effectiveHover
         ? (widget.hoverIconColor ?? const Color(0xFF111111))
         : (widget.iconColor ?? const Color(0xFF525252));
 
-    return FocusableActionDetector(
-      mouseCursor: SystemMouseCursors.click,
-      onShowFocusHighlight: (val) => setState(() => _isFocused = val),
-      onShowHoverHighlight: (val) => setState(() => _isHovered = val),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(10),
-          hoverColor: Colors.transparent,
-          highlightColor: Colors.transparent,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            curve: Curves.easeOutCubic,
-            height: 36,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: widget.onTap,
+        onHover: (val) => setState(() => _isHovered = val),
+        onFocusChange: (val) => setState(() => _isFocused = val),
+        mouseCursor: SystemMouseCursors.click,
+        borderRadius: BorderRadius.circular(10),
+        hoverColor: widget.hoverColor ?? const Color(0xFFF5F5F7),
+        focusColor: widget.hoverColor ?? const Color(0xFFF5F5F7),
+        splashColor: Colors.black.withValues(alpha: 0.04),
+        highlightColor: Colors.transparent,
+        child: SizedBox(
+          height: 36,
+          child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(10),
-            ),
             child: Row(
               children: [
                 Icon(

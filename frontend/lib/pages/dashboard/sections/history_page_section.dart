@@ -6,6 +6,7 @@ import '../../../models/classification/classification_result.dart';
 import '../../../constants/theme/app_colors.dart';
 import '../../../constants/theme/app_typography.dart';
 import '../../../utils/csv_export.dart';
+import '../../../widgets/common/smooth_web_scroll.dart';
 import '../../../widgets/dashboard/frosted_glass_card.dart';
 import '../../../widgets/dashboard/history_delete_dialog.dart';
 import '../../../widgets/dashboard/inspection_details_modal.dart';
@@ -150,32 +151,12 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
     final allOnPageSelected = pageIds.isNotEmpty && selectedOnPage == pageIds.length;
     final someOnPageSelected = selectedOnPage > 0 && !allOnPageSelected;
 
-    return SafeArea(
-      top: !widget.isDesktop,
-      bottom: false,
-      child: RefreshIndicator.adaptive(
-        color: const Color(0xFF111111),
-        onRefresh: () async {
-          HapticFeedback.lightImpact();
-          await widget.controller.loadHistory();
-        },
-        child: SingleChildScrollView(
-          controller: widget.scrollController,
-          physics: const AlwaysScrollableScrollPhysics(
-            parent: BouncingScrollPhysics(),
-          ),
-          padding: EdgeInsets.fromLTRB(
-            widget.isDesktop ? 32 : 0,
-            widget.isDesktop ? 40 : 0,
-            widget.isDesktop ? 32 : 0,
-            widget.isDesktop ? 32 : 128,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1320),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+    final scrollContent = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1320),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
                   if (widget.isDesktop)
                     // Desktop monochrome header with Hide/Show Stats pill
                     Row(
@@ -363,7 +344,34 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                 ],
               ),
             ),
+          );
+
+    return SafeArea(
+      top: !widget.isDesktop,
+      bottom: false,
+      child: RefreshIndicator.adaptive(
+        color: const Color(0xFF111111),
+        onRefresh: () async {
+          HapticFeedback.lightImpact();
+          await widget.controller.loadHistory();
+        },
+        child: SingleChildScrollView(
+          controller: widget.scrollController,
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
           ),
+          padding: EdgeInsets.fromLTRB(
+            widget.isDesktop ? 32 : 0,
+            widget.isDesktop ? 40 : 0,
+            widget.isDesktop ? 32 : 0,
+            widget.isDesktop ? 32 : 128,
+          ),
+          child: widget.scrollController != null
+              ? SmoothWebScrollChild(
+                  controller: widget.scrollController!,
+                  child: scrollContent,
+                )
+              : scrollContent,
         ),
       ),
     );

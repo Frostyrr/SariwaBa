@@ -8,6 +8,7 @@ import '../../../controllers/admin/admin_controller.dart';
 import '../../../controllers/auth/auth_controller.dart';
 import '../../../models/admin/admin_user_model.dart';
 import '../../../widgets/common/sariwa_scrollbar.dart';
+import '../../../widgets/common/smooth_web_scroll.dart';
 import '../../../widgets/dashboard/frosted_glass_card.dart';
 
 class AdminPageSection extends ConsumerStatefulWidget {
@@ -74,6 +75,46 @@ class _AdminPageSectionState extends ConsumerState<AdminPageSection> {
       });
     }
 
+    final adminScrollContent = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1320),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Atmospheric Banner
+            _buildAtmosphericBanner(adminState, adminCtrl),
+
+            const SizedBox(height: 24),
+
+            // Bento Top KPI Metric Row
+            _buildBentoKpiRow(adminState),
+
+            const SizedBox(height: 24),
+
+            // Segmented Sub-Navigation Switcher
+            _buildSegmentedTabSwitcher(adminState, adminCtrl),
+
+            const SizedBox(height: 20),
+
+            // Active Tab Content
+            if (adminState.isLoading && adminState.stats == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 48),
+                child: Center(
+                  child: CircularProgressIndicator(
+                    color: SariwaColors.brandPrimary,
+                  ),
+                ),
+              )
+            else
+              _buildActiveTabContent(adminState, adminCtrl, currentUser),
+
+            const SizedBox(height: 48),
+          ],
+        ),
+      ),
+    );
+
     return SingleChildScrollView(
       controller: widget.scrollController,
       physics: const BouncingScrollPhysics(),
@@ -83,45 +124,12 @@ class _AdminPageSectionState extends ConsumerState<AdminPageSection> {
         widget.isDesktop ? 36 : 16,
         widget.isDesktop ? 28 : 104,
       ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1320),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Atmospheric Banner
-              _buildAtmosphericBanner(adminState, adminCtrl),
-
-              const SizedBox(height: 24),
-
-              // Bento Top KPI Metric Row
-              _buildBentoKpiRow(adminState),
-
-              const SizedBox(height: 24),
-
-              // Segmented Sub-Navigation Switcher
-              _buildSegmentedTabSwitcher(adminState, adminCtrl),
-
-              const SizedBox(height: 20),
-
-              // Active Tab Content
-              if (adminState.isLoading && adminState.stats == null)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 48),
-                  child: Center(
-                    child: CircularProgressIndicator(
-                      color: SariwaColors.brandPrimary,
-                    ),
-                  ),
-                )
-              else
-                _buildActiveTabContent(adminState, adminCtrl, currentUser),
-
-              const SizedBox(height: 48),
-            ],
-          ),
-        ),
-      ),
+      child: widget.scrollController != null
+          ? SmoothWebScrollChild(
+              controller: widget.scrollController!,
+              child: adminScrollContent,
+            )
+          : adminScrollContent,
     );
   }
 
