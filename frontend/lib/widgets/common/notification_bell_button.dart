@@ -34,7 +34,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
 
   ProviderContainer? _tryContainer() {
     try {
-      return ProviderScope.containerOf(context, listen: true);
+      return ProviderScope.containerOf(context, listen: false);
     } catch (_) {
       return null;
     }
@@ -290,14 +290,18 @@ class _NotificationPopoverContentState
                 padding: const EdgeInsets.fromLTRB(14, 12, 12, 10),
                 child: Row(
                   children: [
-                    const Text(
-                      'Notifications',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.15,
-                        color: Color(0xFF111111),
+                    const Flexible(
+                      child: Text(
+                        'Notifications',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.15,
+                          color: Color(0xFF111111),
+                        ),
                       ),
                     ),
                     if (unreadCount > 0) ...[

@@ -147,6 +147,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    authController.continueAsGuest();
+    await tester.pumpAndSettle();
 
     // Unread badge shows 2 (Guest Session Active + Not Fresh Detected)
     expect(find.text('2'), findsOneWidget);
