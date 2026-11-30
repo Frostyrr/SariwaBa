@@ -161,10 +161,10 @@ class _LegalConsentNoteState extends State<LegalConsentNote> {
         style: base,
         children: [
           const TextSpan(text: 'By continuing, you agree to our '),
-          TextSpan(text: 'Terms of Service', style: link, recognizer: _termsTap),
-          const TextSpan(text: ' and acknowledge our '),
+          TextSpan(text: 'Terms', style: link, recognizer: _termsTap),
+          const TextSpan(text: ' & '),
           TextSpan(text: 'Privacy Notice', style: link, recognizer: _privacyTap),
-          const TextSpan(text: '. Scan results are advisory only.'),
+          const TextSpan(text: '.'),
         ],
       ),
       textAlign: TextAlign.center,
