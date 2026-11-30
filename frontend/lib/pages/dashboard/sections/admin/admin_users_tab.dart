@@ -91,11 +91,11 @@ class AdminUsersTab extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AdminSurfaceCard(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final isNarrow = constraints.maxWidth < 560;
-              final searchRow = Row(
+              return Row(
                 children: [
                   const Icon(
                     CupertinoIcons.search,
@@ -104,27 +104,30 @@ class AdminUsersTab extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Expanded(child: searchField),
-                ],
-              );
-
-              if (isNarrow) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    searchRow,
-                    const SizedBox(height: 10),
-                    adminHairlineDivider(),
-                    const SizedBox(height: 10),
+                  const SizedBox(width: 10),
+                  if (isNarrow)
+                    AdminMoreFiltersButton(
+                      hasActiveFilter: state.selectedRoleFilter != null,
+                      options: [
+                        AdminFilterOption(
+                          label: 'All Roles',
+                          selected: state.selectedRoleFilter == null,
+                          onTap: () => controller.filterUsersByRole(null),
+                        ),
+                        AdminFilterOption(
+                          label: 'Admins',
+                          selected: state.selectedRoleFilter == 'admin',
+                          onTap: () => controller.filterUsersByRole('admin'),
+                        ),
+                        AdminFilterOption(
+                          label: 'Inspectors',
+                          selected: state.selectedRoleFilter == 'user',
+                          onTap: () => controller.filterUsersByRole('user'),
+                        ),
+                      ],
+                    )
+                  else
                     roleDropdown,
-                  ],
-                );
-              }
-
-              return Row(
-                children: [
-                  Expanded(child: searchRow),
-                  const SizedBox(width: 12),
-                  roleDropdown,
                 ],
               );
             },

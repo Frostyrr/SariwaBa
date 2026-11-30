@@ -103,7 +103,7 @@ class _AdminPageSectionState extends ConsumerState<AdminPageSection> {
       physics: const BouncingScrollPhysics(),
       padding: EdgeInsets.fromLTRB(
         widget.isDesktop ? 32 : 16,
-        widget.isDesktop ? 28 : 16,
+        widget.isDesktop ? 28 : 58,
         widget.isDesktop ? 32 : 16,
         widget.isDesktop ? 32 : 104,
       ),

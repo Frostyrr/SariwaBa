@@ -166,7 +166,8 @@ class AdminHeaderBar extends StatelessWidget {
   }
 }
 
-/// Unified 4-metric summary strip (single hairline card: 4-col desktop, 2x2 mobile).
+/// Four crisp white mini-KPI cards (`2x2` on mobile, `4-col` on desktop)
+/// matching `KpiMetricsRow` on the History page.
 class AdminMetricStrip extends StatelessWidget {
   final AdminState state;
 
@@ -178,164 +179,139 @@ class AdminMetricStrip extends StatelessWidget {
     final dist = state.stats?.distribution;
     final latency = state.stats?.latency;
 
-    final metrics = [
-      (
+    final cards = [
+      _MiniKpiCard(
         eyebrow: 'USERS',
         value: totals?.totalInspectors.toString() ?? '—',
         subtitle: '${totals?.activeInspectorsToday ?? 0} active today',
+        dotColor: const Color(0xFF737373),
       ),
-      (
+      _MiniKpiCard(
         eyebrow: 'TOTAL SCANS',
         value: totals?.totalScans.toString() ?? '—',
         subtitle: '${totals?.scansToday ?? 0} today',
+        dotColor: const Color(0xFF0F766E),
       ),
-      (
+      _MiniKpiCard(
         eyebrow: 'FRESH RATE',
         value: '${dist?.freshnessRate.toStringAsFixed(0) ?? '—'}%',
         subtitle:
             '${dist?.freshCount ?? 0} Fresh · ${dist?.notFreshCount ?? 0} Not Fresh',
+        dotColor: const Color(0xFF047857),
       ),
-      (
+      _MiniKpiCard(
         eyebrow: 'AVG. SPEED',
         value: '${latency?.averageLatencyMs.toStringAsFixed(0) ?? '—'} ms',
         subtitle: 'Response time',
+        dotColor: const Color(0xFF737373),
       ),
     ];
 
-    return AdminSurfaceCard(
-      padding: EdgeInsets.zero,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= 720;
-          final dividerColor = Colors.black.withValues(alpha: 0.06);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= 680;
+        const gap = 12.0;
 
-          if (isWide) {
-            return IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < metrics.length; i++) ...[
-                    Expanded(
-                      child: _MetricCell(
-                        eyebrow: metrics[i].eyebrow,
-                        value: metrics[i].value,
-                        subtitle: metrics[i].subtitle,
-                      ),
-                    ),
-                    if (i < metrics.length - 1)
-                      Container(width: 1, color: dividerColor),
-                  ],
-                ],
-              ),
-            );
-          }
-
-          return Column(
+        if (isWide) {
+          return Row(
             children: [
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: _MetricCell(
-                        eyebrow: metrics[0].eyebrow,
-                        value: metrics[0].value,
-                        subtitle: metrics[0].subtitle,
-                        compact: true,
-                      ),
-                    ),
-                    Container(width: 1, color: dividerColor),
-                    Expanded(
-                      child: _MetricCell(
-                        eyebrow: metrics[1].eyebrow,
-                        value: metrics[1].value,
-                        subtitle: metrics[1].subtitle,
-                        compact: true,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(height: 1, color: dividerColor),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: _MetricCell(
-                        eyebrow: metrics[2].eyebrow,
-                        value: metrics[2].value,
-                        subtitle: metrics[2].subtitle,
-                        compact: true,
-                      ),
-                    ),
-                    Container(width: 1, color: dividerColor),
-                    Expanded(
-                      child: _MetricCell(
-                        eyebrow: metrics[3].eyebrow,
-                        value: metrics[3].value,
-                        subtitle: metrics[3].subtitle,
-                        compact: true,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              for (var i = 0; i < cards.length; i++) ...[
+                Expanded(child: cards[i]),
+                if (i < cards.length - 1) const SizedBox(width: gap),
+              ],
             ],
           );
-        },
-      ),
+        }
+
+        return Column(
+          children: [
+            Row(
+              children: [
+                Expanded(child: cards[0]),
+                const SizedBox(width: gap),
+                Expanded(child: cards[1]),
+              ],
+            ),
+            const SizedBox(height: gap),
+            Row(
+              children: [
+                Expanded(child: cards[2]),
+                const SizedBox(width: gap),
+                Expanded(child: cards[3]),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }
 
-class _MetricCell extends StatelessWidget {
+class _MiniKpiCard extends StatelessWidget {
   final String eyebrow;
   final String value;
   final String subtitle;
-  final bool compact;
+  final Color dotColor;
 
-  const _MetricCell({
+  const _MiniKpiCard({
     required this.eyebrow,
     required this.value,
     required this.subtitle,
-    this.compact = false,
+    required this.dotColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 14 : 18,
-        vertical: compact ? 12 : 16,
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0x14171717)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            eyebrow,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
-              letterSpacing: 0.6,
-              color: Color(0xFF71717A),
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  eyebrow,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0.4,
+                    color: Color(0xFF737373),
+                  ),
+                ),
+              ),
+            ],
           ),
-          SizedBox(height: compact ? 6 : 8),
+          const SizedBox(height: 10),
           Text(
             value,
-            style: TextStyle(
+            style: const TextStyle(
               fontFamily: AppTypography.fontFamily,
-              fontSize: compact ? 22 : 26,
+              fontSize: 24,
               fontWeight: FontWeight.w600,
-              letterSpacing: -0.7,
+              letterSpacing: -0.6,
               height: 1.05,
-              color: const Color(0xFF111111),
-              fontFeatures: const [ui.FontFeature.tabularFigures()],
+              color: Color(0xFF111111),
+              fontFeatures: [ui.FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(height: 4),
@@ -667,3 +643,141 @@ Widget adminHairlineDivider() => Container(
     );
 
 Color adminAccentTeal() => SariwaColors.brandPrimary;
+
+/// Descriptor for a single filter option inside [AdminMoreFiltersButton].
+class AdminFilterOption {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const AdminFilterOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+}
+
+/// Horizontal 3-dot (`Icons.more_horiz`) filter dropdown matching History's
+/// mobile utility button pattern.
+class AdminMoreFiltersButton extends StatelessWidget {
+  final List<AdminFilterOption> options;
+  final bool hasActiveFilter;
+
+  const AdminMoreFiltersButton({
+    super.key,
+    required this.options,
+    this.hasActiveFilter = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return MenuAnchor(
+      alignmentOffset: const Offset(-140, 6),
+      style: MenuStyle(
+        backgroundColor: const WidgetStatePropertyAll(Colors.white),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(6),
+        shadowColor: WidgetStatePropertyAll(
+          Colors.black.withValues(alpha: 0.12),
+        ),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: Colors.black.withValues(alpha: 0.08)),
+          ),
+        ),
+      ),
+      menuChildren: [
+        for (final opt in options)
+          MenuItemButton(
+            onPressed: opt.onTap,
+            style: ButtonStyle(
+              minimumSize: const WidgetStatePropertyAll(Size(176, 36)),
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 10),
+              ),
+              shape: WidgetStatePropertyAll(
+                RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+            leadingIcon: Icon(
+              opt.selected ? CupertinoIcons.checkmark_alt : null,
+              size: 14,
+              color: opt.selected
+                  ? const Color(0xFF0F766E)
+                  : Colors.transparent,
+            ),
+            child: Text(
+              opt.label,
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: 13.5,
+                fontWeight: opt.selected ? FontWeight.w600 : FontWeight.w400,
+                color: const Color(0xFF111111),
+              ),
+            ),
+          ),
+      ],
+      builder: (context, controller, _) {
+        return Semantics(
+          button: true,
+          label: 'Filter options',
+          child: Tooltip(
+            message: 'Filter options',
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Material(
+                  color: Colors.white,
+                  shape: CircleBorder(
+                    side: BorderSide(
+                      color: Colors.black.withValues(alpha: 0.08),
+                    ),
+                  ),
+                  child: InkWell(
+                    onTap: () {
+                      if (controller.isOpen) {
+                        controller.close();
+                      } else {
+                        controller.open();
+                      }
+                    },
+                    customBorder: const CircleBorder(),
+                    child: const SizedBox(
+                      width: 36,
+                      height: 36,
+                      child: Icon(
+                        Icons.more_horiz,
+                        size: 18,
+                        color: Color(0xFF111111),
+                      ),
+                    ),
+                  ),
+                ),
+                if (hasActiveFilter)
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0F766E),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

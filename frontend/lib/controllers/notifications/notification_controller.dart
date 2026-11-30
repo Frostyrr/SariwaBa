@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../models/classification/classification_result.dart';
 import '../../models/notifications/app_notification.dart';
 import '../auth/auth_controller.dart';
 import '../classification/classification_controller.dart';
@@ -108,6 +109,58 @@ final notificationControllerProvider =
   NotificationController.new,
 );
 
+String _scanKeyId(ClassificationResult scan) {
+  return scan.scanId?.toString() ??
+      (scan.createdAt?.millisecondsSinceEpoch.toString() ??
+          '${scan.label}_${scan.confidence}_${scan.regionType ?? 'tilapia'}');
+}
+
+AppNotification? _notificationForScan(
+  ClassificationResult scan, {
+  required bool includeHealthyLatest,
+}) {
+  final keyId = _scanKeyId(scan);
+  final confText = scan.formattedConfidence;
+  final region = (scan.regionDisplayName ?? scan.regionType ?? 'Tilapia')
+      .toUpperCase();
+  final ts = scan.createdAt ?? DateTime.now();
+
+  if (scan.isNotFresh) {
+    return AppNotification(
+      id: 'not_fresh_$keyId',
+      title: 'Not Fresh Detected ($region)',
+      body: 'Classified as Not Fresh with $confText model confidence.',
+      severity: AppNotificationSeverity.alert,
+      timestamp: ts,
+      targetNav: 'History',
+    );
+  }
+
+  if (scan.confidence < 0.70) {
+    return AppNotification(
+      id: 'low_conf_$keyId',
+      title: 'Borderline Confidence ($region)',
+      body: 'Fresh reading at $confText. Consider retaking in brighter light.',
+      severity: AppNotificationSeverity.warning,
+      timestamp: ts,
+      targetNav: 'History',
+    );
+  }
+
+  if (includeHealthyLatest && scan.isFresh) {
+    return AppNotification(
+      id: 'fresh_$keyId',
+      title: 'Fresh Tilapia Verified ($region)',
+      body: 'Classified as Fresh with $confText model confidence.',
+      severity: AppNotificationSeverity.success,
+      timestamp: ts,
+      targetNav: 'History',
+    );
+  }
+
+  return null;
+}
+
 /// Builds the live notification feed from current auth and classification state.
 final appNotificationsProvider = Provider<List<AppNotification>>((ref) {
   final notifState = ref.watch(notificationControllerProvider);
@@ -115,22 +168,9 @@ final appNotificationsProvider = Provider<List<AppNotification>>((ref) {
   final classState = ref.watch(classificationControllerProvider);
 
   final items = <AppNotification>[];
+  final seenScanKeys = <String>{};
 
-  // 1. Guest session reminder
-  if (authState.isGuest) {
-    items.add(
-      AppNotification(
-        id: 'guest_mode_notice',
-        title: 'Guest Session Active',
-        body: 'Sign in with Google to save your Tilapia scans across devices.',
-        severity: AppNotificationSeverity.info,
-        timestamp: DateTime.now(),
-        targetNav: 'Settings',
-      ),
-    );
-  }
-
-  // 2. Latest scan rejection / abstention notice
+  // 1. Latest scan rejection / abstention notice
   if (classState.errorMessage != null &&
       classState.errorMessage!.trim().isNotEmpty) {
     final code = classState.errorCode ?? 'notice';
@@ -150,37 +190,40 @@ final appNotificationsProvider = Provider<List<AppNotification>>((ref) {
     );
   }
 
-  // 3. Recent Not Fresh or low-confidence scans from history
-  for (final scan in classState.history.take(15)) {
-    final keyId = scan.scanId?.toString() ??
-        (scan.createdAt?.millisecondsSinceEpoch.toString() ??
-            scan.label.hashCode.toString());
-    final pct = (scan.confidence * 100).toStringAsFixed(0);
-    final region = (scan.regionType ?? 'tilapia').toUpperCase();
-
-    if (scan.label == 'Not Fresh') {
-      items.add(
-        AppNotification(
-          id: 'not_fresh_$keyId',
-          title: 'Not Fresh Detected ($region)',
-          body: 'Classified as Not Fresh with $pct% confidence.',
-          severity: AppNotificationSeverity.alert,
-          timestamp: scan.createdAt ?? DateTime.now(),
-          targetNav: 'History',
-        ),
-      );
-    } else if (scan.confidence < 0.70) {
-      items.add(
-        AppNotification(
-          id: 'low_conf_$keyId',
-          title: 'Borderline Confidence ($region)',
-          body: 'Fresh reading at $pct%. Consider retaking in brighter light.',
-          severity: AppNotificationSeverity.warning,
-          timestamp: scan.createdAt ?? DateTime.now(),
-          targetNav: 'History',
-        ),
-      );
+  // 2. Latest active scan result (Fresh, Borderline, or Not Fresh)
+  final latest = classState.latestResult;
+  if (latest != null) {
+    final key = _scanKeyId(latest);
+    final notif = _notificationForScan(latest, includeHealthyLatest: true);
+    if (notif != null) {
+      items.add(notif);
+      seenScanKeys.add(key);
     }
+  }
+
+  // 3. Recent Not Fresh or borderline-confidence scans from history
+  for (final scan in classState.history.take(15)) {
+    final key = _scanKeyId(scan);
+    if (seenScanKeys.contains(key)) continue;
+    final notif = _notificationForScan(scan, includeHealthyLatest: false);
+    if (notif != null) {
+      items.add(notif);
+      seenScanKeys.add(key);
+    }
+  }
+
+  // 4. Guest session reminder
+  if (authState.isGuest) {
+    items.add(
+      AppNotification(
+        id: 'guest_mode_notice',
+        title: 'Guest Session Active',
+        body: 'Sign in with Google to save your Tilapia scans across devices.',
+        severity: AppNotificationSeverity.info,
+        timestamp: DateTime.now(),
+        targetNav: 'Settings',
+      ),
+    );
   }
 
   return items

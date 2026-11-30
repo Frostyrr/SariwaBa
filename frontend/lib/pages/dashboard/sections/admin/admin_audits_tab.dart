@@ -97,11 +97,11 @@ class AdminAuditsTab extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AdminSurfaceCard(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final isNarrow = constraints.maxWidth < 600;
-              final searchRow = Row(
+              return Row(
                 children: [
                   const Icon(
                     CupertinoIcons.search,
@@ -110,35 +110,50 @@ class AdminAuditsTab extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Expanded(child: searchField),
-                ],
-              );
-
-              if (isNarrow) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    searchRow,
-                    const SizedBox(height: 10),
-                    adminHairlineDivider(),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(child: regionDropdown),
-                        const SizedBox(width: 8),
-                        Expanded(child: resultDropdown),
+                  const SizedBox(width: 10),
+                  if (isNarrow)
+                    AdminMoreFiltersButton(
+                      hasActiveFilter: state.auditRegionFilter != null ||
+                          state.auditLabelFilter != null,
+                      options: [
+                        AdminFilterOption(
+                          label: 'All Regions',
+                          selected: state.auditRegionFilter == null,
+                          onTap: () => controller.filterAudits(region: null),
+                        ),
+                        AdminFilterOption(
+                          label: 'Eye Only',
+                          selected: state.auditRegionFilter == 'eye',
+                          onTap: () => controller.filterAudits(region: 'eye'),
+                        ),
+                        AdminFilterOption(
+                          label: 'Gill Only',
+                          selected: state.auditRegionFilter == 'gill',
+                          onTap: () => controller.filterAudits(region: 'gill'),
+                        ),
+                        AdminFilterOption(
+                          label: 'All Results',
+                          selected: state.auditLabelFilter == null,
+                          onTap: () => controller.filterAudits(label: null),
+                        ),
+                        AdminFilterOption(
+                          label: 'Fresh Only',
+                          selected: state.auditLabelFilter == 'Fresh',
+                          onTap: () => controller.filterAudits(label: 'Fresh'),
+                        ),
+                        AdminFilterOption(
+                          label: 'Not Fresh Only',
+                          selected: state.auditLabelFilter == 'Not Fresh',
+                          onTap: () =>
+                              controller.filterAudits(label: 'Not Fresh'),
+                        ),
                       ],
-                    ),
+                    )
+                  else ...[
+                    regionDropdown,
+                    const SizedBox(width: 8),
+                    resultDropdown,
                   ],
-                );
-              }
-
-              return Row(
-                children: [
-                  Expanded(child: searchRow),
-                  const SizedBox(width: 12),
-                  regionDropdown,
-                  const SizedBox(width: 8),
-                  resultDropdown,
                 ],
               );
             },
