@@ -410,6 +410,53 @@ void main() {
       // Zero delete icon or button on audit items!
       expect(find.byIcon(Icons.delete), findsNothing);
     });
+
+    testWidgets('AdminPageSection renders cleanly at 360px mobile width without overflow', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final stateWithData = AdminState(
+        stats: mockStats,
+        users: mockUsers,
+        security: mockSecurity,
+        health: mockHealth,
+        audits: mockAudits,
+        totalAudits: 2,
+        activeTab: AdminTab.inspectors,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            adminControllerProvider.overrideWith(
+              (ref) => _MockAdminController(stateWithData),
+            ),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: AdminPageSection(isDesktop: false),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Admin'), findsOneWidget);
+      expect(find.text('Juan Dela Cruz'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Security'));
+      await tester.tap(find.text('Security'));
+      await tester.pumpAndSettle();
+      expect(find.text('badactor@sariwaba.ph'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Scan Log'));
+      await tester.tap(find.text('Scan Log'));
+      await tester.pumpAndSettle();
+      expect(find.text('Scan #101'), findsOneWidget);
+    });
   });
 }
 
