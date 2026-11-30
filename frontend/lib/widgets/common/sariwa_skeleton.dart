@@ -282,7 +282,7 @@ class RecentScansSkeletonList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      key: const Key('recent_scans_skeleton'),
+      key: key == null ? const Key('recent_scans_skeleton') : null,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < count; i++) ...[
@@ -361,7 +361,10 @@ class AdminOverviewSkeleton extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
           ),
-          child: const RecentScansSkeletonList(count: 4),
+          child: const RecentScansSkeletonList(
+            key: Key('admin_list_skeleton'),
+            count: 4,
+          ),
         ),
       ],
     );
