@@ -1447,22 +1447,22 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         child: Container(
           width: 56,
           height: 56,
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: Color(0x28000000),
+                color: const Color(0xFF0F766E).withValues(alpha: 0.28),
                 blurRadius: 16,
-                offset: Offset(0, 6),
+                offset: const Offset(0, 6),
                 spreadRadius: -2,
               ),
             ],
           ),
           child: Material(
-            color: const Color(0xFF111111),
+            color: const Color(0xFF0F766E),
             shape: CircleBorder(
               side: BorderSide(
-                color: Colors.white.withValues(alpha: 0.14),
+                color: Colors.white.withValues(alpha: 0.22),
                 width: 1.0,
               ),
             ),
