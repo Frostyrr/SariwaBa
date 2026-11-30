@@ -4,6 +4,7 @@ import '../../constants/config/app_breakpoints.dart';
 import '../../constants/theme/app_colors.dart';
 import '../../constants/theme/app_typography.dart';
 import '../../models/auth/user_model.dart';
+import '../common/notification_bell_button.dart';
 import '../common/user_account_menu.dart';
 
 class WebNavbar extends StatelessWidget {
@@ -186,8 +187,14 @@ class WebNavbar extends StatelessWidget {
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  if (user != null)
-                                    _buildUserMenu(context, isDesktop)
+                                  if (user != null) ...[
+                                    NotificationBellButton(
+                                      size: 38,
+                                      onNavigate: (_) => onDashboard?.call(),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    _buildUserMenu(context, isDesktop),
+                                  ]
                                   else if (isDesktop) ...[
                                     OutlinedButton(
                                       onPressed: onLogIn,

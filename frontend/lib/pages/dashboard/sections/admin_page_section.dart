@@ -8,6 +8,7 @@ import '../../../controllers/admin/admin_controller.dart';
 import '../../../controllers/auth/auth_controller.dart';
 import '../../../models/admin/admin_user_model.dart';
 import '../../../widgets/common/sariwa_scrollbar.dart';
+import '../../../widgets/common/sariwa_toast.dart';
 import '../../../widgets/common/smooth_web_scroll.dart';
 import '../../../widgets/dashboard/frosted_glass_card.dart';
 
@@ -50,27 +51,19 @@ class _AdminPageSectionState extends ConsumerState<AdminPageSection> {
     final adminCtrl = ref.read(adminControllerProvider.notifier);
     final currentUser = ref.watch(authControllerProvider).user;
 
-    // Show error snackbar if any
+    // Show error toast if any
     if (adminState.errorMessage != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(adminState.errorMessage!),
-            backgroundColor: SariwaColors.statusSpoiled,
-          ),
-        );
+        if (!context.mounted) return;
+        SariwaToast.error(context, adminState.errorMessage!);
         adminCtrl.clearMessages();
       });
     }
 
     if (adminState.successMessage != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(adminState.successMessage!),
-            backgroundColor: SariwaColors.statusFresh,
-          ),
-        );
+        if (!context.mounted) return;
+        SariwaToast.success(context, adminState.successMessage!);
         adminCtrl.clearMessages();
       });
     }
@@ -878,15 +871,9 @@ class _AdminPageSectionState extends ConsumerState<AdminPageSection> {
       offset: const Offset(0, 36),
       onSelected: (action) {
         if (action == 'self_notice') {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Your own administrator account is protected against self-demotion and self-suspension.',
-                style: TextStyle(fontFamily: 'Geist'),
-              ),
-              behavior: SnackBarBehavior.floating,
-              duration: Duration(seconds: 3),
-            ),
+          SariwaToast.info(
+            context,
+            'Your own administrator account is protected against self-demotion and self-suspension.',
           );
           return;
         }

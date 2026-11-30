@@ -8,6 +8,7 @@ import '../../../constants/theme/app_typography.dart';
 import '../../../controllers/classification/classification_controller.dart';
 import '../../../models/auth/user_model.dart';
 import '../../../models/classification/classification_result.dart';
+import '../../../widgets/common/notification_bell_button.dart';
 import '../../../widgets/common/staggered_reveal.dart';
 import '../../../widgets/common/user_avatar.dart';
 import '../../../widgets/dashboard/current_scan_panel.dart';
@@ -253,10 +254,21 @@ class InspectionWorkspaceSection extends StatelessWidget {
                     ),
                   ],
                 ),
-                // Right: Help/Guide (?) + Account Avatar (36x36 white circles, 8px gap)
+                // Right: Notifications + Help/Guide (?) + Account Avatar
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    NotificationBellButton(
+                      size: 36,
+                      onNavigate: (nav) {
+                        if (nav == 'History') {
+                          onViewMore?.call();
+                        } else if (nav == 'Settings') {
+                          onOpenSettings?.call();
+                        }
+                      },
+                    ),
+                    const SizedBox(width: 8),
                     if (onOpenGuide != null) ...[
                       Semantics(
                         button: true,
@@ -408,6 +420,24 @@ class InspectionWorkspaceSection extends StatelessWidget {
                 ),
               );
 
+        final headerActions = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            NotificationBellButton(
+              size: 38,
+              onNavigate: (nav) {
+                if (nav == 'History') {
+                  onViewMore?.call();
+                } else if (nav == 'Settings') {
+                  onOpenSettings?.call();
+                }
+              },
+            ),
+            const SizedBox(width: 10),
+            actionButton,
+          ],
+        );
+
         return Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: isCompact
@@ -416,7 +446,7 @@ class InspectionWorkspaceSection extends StatelessWidget {
                   children: [
                     headerInfo,
                     const SizedBox(height: 12),
-                    actionButton,
+                    headerActions,
                   ],
                 )
               : Row(
@@ -425,7 +455,7 @@ class InspectionWorkspaceSection extends StatelessWidget {
                   children: [
                     Expanded(child: headerInfo),
                     const SizedBox(width: 16),
-                    actionButton,
+                    headerActions,
                   ],
                 ),
         );

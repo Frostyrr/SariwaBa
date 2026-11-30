@@ -6,6 +6,7 @@ import '../../../models/classification/classification_result.dart';
 import '../../../constants/theme/app_colors.dart';
 import '../../../constants/theme/app_typography.dart';
 import '../../../utils/csv_export.dart';
+import '../../../widgets/common/sariwa_toast.dart';
 import '../../../widgets/common/smooth_web_scroll.dart';
 import '../../../widgets/dashboard/frosted_glass_card.dart';
 import '../../../widgets/dashboard/history_delete_dialog.dart';
@@ -519,15 +520,14 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
           : () async {
               final downloaded = await exportAnalyticsCsv(filtered);
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      downloaded
-                          ? 'Exported ${filtered.length} history records to CSV.'
-                          : 'Could not export CSV.',
-                    ),
-                  ),
-                );
+                if (downloaded) {
+                  SariwaToast.success(
+                    context,
+                    'Exported ${filtered.length} history records to CSV.',
+                  );
+                } else {
+                  SariwaToast.error(context, 'Could not export CSV.');
+                }
               }
             },
       icon: const Icon(CupertinoIcons.arrow_down_doc, size: 16),
@@ -695,15 +695,17 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                               final downloaded =
                                   await exportAnalyticsCsv(filtered);
                               if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      downloaded
-                                          ? 'Exported ${filtered.length} history records to CSV.'
-                                          : 'Could not export CSV.',
-                                    ),
-                                  ),
-                                );
+                                if (downloaded) {
+                                  SariwaToast.success(
+                                    context,
+                                    'Exported ${filtered.length} history records to CSV.',
+                                  );
+                                } else {
+                                  SariwaToast.error(
+                                    context,
+                                    'Could not export CSV.',
+                                  );
+                                }
                               }
                             },
                     ),

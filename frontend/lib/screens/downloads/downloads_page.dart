@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../constants/theme/app_typography.dart';
 import '../../controllers/auth/auth_controller.dart';
 import '../../widgets/common/sariwa_scrollbar.dart';
+import '../../widgets/common/sariwa_toast.dart';
 import '../../widgets/common/staggered_reveal.dart';
 import '../../widgets/navigation/web_footer.dart';
 import '../../widgets/navigation/web_navbar.dart';
@@ -278,11 +279,10 @@ class DownloadsPage extends ConsumerWidget {
       ],
       buttonLabel: 'Get it on App Store',
       onPressed: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('iOS build coming soon to TestFlight & App Store.'),
-            duration: Duration(seconds: 2),
-          ),
+        SariwaToast.info(
+          context,
+          'iOS build coming soon to TestFlight & App Store.',
+          duration: const Duration(seconds: 2),
         );
       },
     );
@@ -301,13 +301,10 @@ class DownloadsPage extends ConsumerWidget {
       buttonLabel: 'Get it on Google Play',
       isPrimaryPlatform: true,
       onPressed: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Android APK available in release artifacts & Google Play.',
-            ),
-            duration: Duration(seconds: 2),
-          ),
+        SariwaToast.info(
+          context,
+          'Android APK available in release artifacts & Google Play.',
+          duration: const Duration(seconds: 2),
         );
       },
     );
