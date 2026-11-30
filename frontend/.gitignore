@@ -11,6 +11,7 @@
 .svn/
 .swiftpm/
 migrate_working_dir/
+/docs/SariwaBa_Defense_Walkthrough_Guide.docx
 
 # IntelliJ related
 *.iml
