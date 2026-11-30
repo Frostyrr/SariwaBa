@@ -6,6 +6,7 @@ import '../../../models/classification/classification_result.dart';
 import '../../../constants/theme/app_colors.dart';
 import '../../../constants/theme/app_typography.dart';
 import '../../../utils/csv_export.dart';
+import '../../../widgets/common/sariwa_skeleton.dart';
 import '../../../widgets/common/sariwa_toast.dart';
 import '../../../widgets/common/smooth_web_scroll.dart';
 import '../../../widgets/dashboard/frosted_glass_card.dart';
@@ -20,6 +21,7 @@ class HistoryPageSection extends StatefulWidget {
   final List<ClassificationResult> history;
   final ClassificationController controller;
   final bool isDesktop;
+  final bool isLoadingHistory;
   final ScrollController? scrollController;
 
   const HistoryPageSection({
@@ -27,6 +29,7 @@ class HistoryPageSection extends StatefulWidget {
     required this.history,
     required this.controller,
     required this.isDesktop,
+    this.isLoadingHistory = false,
     this.scrollController,
   });
 
@@ -270,7 +273,13 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                             isDesktop: true,
                           ),
                           const SizedBox(height: 16),
-                          if (filtered.isEmpty)
+                          if (widget.isLoadingHistory &&
+                              widget.history.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: RecentScansSkeletonList(count: 5),
+                            )
+                          else if (filtered.isEmpty)
                             _buildEmptyHistoryState(
                               activeFilter: _historyFilter,
                               hasAnyHistory: widget.history.isNotEmpty,
@@ -304,12 +313,25 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                           const SizedBox(height: 12),
                           _buildMobileSummaryStrip(filtered),
                           const SizedBox(height: 12),
-                          if (filtered.isEmpty)
+                          if (widget.isLoadingHistory &&
+                              widget.history.isEmpty)
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: Colors.black.withValues(alpha: 0.06),
+                                ),
+                              ),
+                              child: const RecentScansSkeletonList(count: 5),
+                            )
+                          else if (filtered.isEmpty)
                             _buildEmptyHistoryState(
                               activeFilter: _historyFilter,
                               hasAnyHistory: widget.history.isNotEmpty,
                             )
-                          else
+                          else ...[
                             Container(
                               decoration: BoxDecoration(
                                 color: Colors.white,
@@ -331,11 +353,21 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                                         color: Color(0xFFF0F0F2),
                                       ),
                                     ],
-                                    _buildMobileHistoryList(filtered),
+                                    _buildMobileHistoryList(pageScans),
                                   ],
                                 ),
                               ),
                             ),
+                            if (totalPages > 1) ...[
+                              const SizedBox(height: 12),
+                              _buildBottomPaginationBar(
+                                totalItems: totalItems,
+                                startIndex: startIndex,
+                                endIndex: endIndex,
+                                totalPages: totalPages,
+                              ),
+                            ],
+                          ],
                         ],
                       ),
                     ),
@@ -601,7 +633,6 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
 
   /// Unified iOS Large Title + Utility Row header for Mobile History
   Widget _buildMobileHistoryHeader(List<ClassificationResult> filtered) {
-    final total = filtered.length;
     final activeFilterCount = (_regionFilter != 'All' ? 1 : 0) +
         (_historyFilter != 'All' ? 1 : 0) +
         (_sortOrder != 'Newest' ? 1 : 0);
@@ -615,18 +646,9 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
           SizedBox(
             height: 36,
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisAlignment: MainAxisAlignment.end,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  '$total ${total == 1 ? 'scan' : 'scans'}',
-                  style: const TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF737373),
-                  ),
-                ),
                 MenuAnchor(
                   alignmentOffset: const Offset(-140, 6),
                   style: MenuStyle(

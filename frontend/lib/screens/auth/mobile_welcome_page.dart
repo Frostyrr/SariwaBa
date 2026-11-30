@@ -401,18 +401,6 @@ class _MobileWelcomePageState extends ConsumerState<MobileWelcomePage> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      const Text(
-                        'Sign in to sync across devices, or scan locally as a guest.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: AppTypography.fontFamily,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w400,
-                          height: 1.4,
-                          color: MobileWelcomePage._inkMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
                       const LegalConsentNote(
                         textColor: MobileWelcomePage._inkMuted,
                       ),

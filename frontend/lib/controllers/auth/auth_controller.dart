@@ -230,7 +230,11 @@ class AuthController extends StateNotifier<AuthState> {
   Future<void> signOut() async {
     state = state.copyWith(isLoading: true);
     await repository.signOut();
-    state = const AuthState(viewStatus: AuthViewStatus.landing);
+    state = AuthState(
+      viewStatus: isNativeMobileDevice
+          ? AuthViewStatus.login
+          : AuthViewStatus.landing,
+    );
   }
 
   /// Delete the current authenticated user's account
@@ -238,7 +242,11 @@ class AuthController extends StateNotifier<AuthState> {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       await repository.deleteAccount();
-      state = const AuthState(viewStatus: AuthViewStatus.landing);
+      state = AuthState(
+        viewStatus: isNativeMobileDevice
+            ? AuthViewStatus.login
+            : AuthViewStatus.landing,
+      );
     } catch (e) {
       final msg = e.toString().replaceFirst('Exception: ', '');
       state = state.copyWith(isLoading: false, errorMessage: msg);

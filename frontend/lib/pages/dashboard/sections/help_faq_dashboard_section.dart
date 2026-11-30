@@ -4,6 +4,7 @@ import '../../../constants/content/faq_data.dart';
 import '../../../constants/theme/app_colors.dart';
 import '../../../constants/theme/app_typography.dart';
 import '../../../widgets/common/sariwa_scrollbar.dart';
+import '../../../widgets/common/sariwa_skeleton.dart';
 
 /// Clean, single-surface iOS-style FAQs view with zero category badge clutter.
 class HelpFaqDashboardSection extends StatefulWidget {
@@ -106,7 +107,10 @@ class _HelpFaqDashboardSectionState extends State<HelpFaqDashboardSection> {
                       child: Column(
                         children: [
                           for (var i = 0; i < faqs.length; i++) ...[
-                            _buildAccordionRow(faqs[i]),
+                            SequentialSkeletonReveal(
+                              index: i.clamp(0, 6),
+                              child: _buildAccordionRow(faqs[i]),
+                            ),
                             if (i < faqs.length - 1)
                               const Divider(
                                 height: 1,
