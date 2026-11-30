@@ -5,6 +5,7 @@ import '../../constants/config/app_breakpoints.dart';
 import '../../constants/theme/app_colors.dart';
 import '../../constants/theme/app_typography.dart';
 import '../common/sariwa_scrollbar.dart';
+import '../common/sariwa_skeleton.dart';
 
 /// Concise, plain-English Freshness Guide sheet/dialog without regulatory jargon.
 class OrganolepticGuidelinesDialog extends StatelessWidget {
@@ -133,33 +134,47 @@ class OrganolepticGuidelinesDialog extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildGuidelineCard(
-                          title: 'Eyes',
-                          freshDesc: 'Clear, bright, and slightly rounded.',
-                          spoiledDesc: 'Cloudy, sunken, or dull grey.',
-                          icon: CupertinoIcons.eye,
+                        SequentialSkeletonReveal(
+                          index: 0,
+                          child: _buildGuidelineCard(
+                            title: 'Eyes',
+                            freshDesc: 'Clear, bright, and slightly rounded.',
+                            spoiledDesc: 'Cloudy, sunken, or dull grey.',
+                            icon: CupertinoIcons.eye,
+                          ),
                         ),
                         const SizedBox(height: 12),
-                        _buildGuidelineCard(
-                          title: 'Gills',
-                          freshDesc: 'Bright red and clean.',
-                          spoiledDesc: 'Faded brown or grey with thick slime.',
-                          icon: CupertinoIcons.drop,
+                        SequentialSkeletonReveal(
+                          index: 1,
+                          child: _buildGuidelineCard(
+                            title: 'Gills',
+                            freshDesc: 'Bright red and clean.',
+                            spoiledDesc:
+                                'Faded brown or grey with thick slime.',
+                            icon: CupertinoIcons.drop,
+                          ),
                         ),
                         const SizedBox(height: 12),
-                        _buildGuidelineCard(
-                          title: 'Skin & Scales',
-                          freshDesc: 'Shiny scales that stay firm.',
-                          spoiledDesc: 'Dull skin with loose scales.',
-                          icon: CupertinoIcons.sparkles,
+                        SequentialSkeletonReveal(
+                          index: 2,
+                          child: _buildGuidelineCard(
+                            title: 'Skin & Scales',
+                            freshDesc: 'Shiny scales that stay firm.',
+                            spoiledDesc: 'Dull skin with loose scales.',
+                            icon: CupertinoIcons.sparkles,
+                          ),
                         ),
                         const SizedBox(height: 12),
-                        _buildGuidelineCard(
-                          title: 'Firmness & Smell',
-                          freshDesc:
-                              'Springs back when pressed; clean, mild smell.',
-                          spoiledDesc: 'Finger dents stay; sour or sharp odor.',
-                          icon: CupertinoIcons.hand_draw,
+                        SequentialSkeletonReveal(
+                          index: 3,
+                          child: _buildGuidelineCard(
+                            title: 'Firmness & Smell',
+                            freshDesc:
+                                'Springs back when pressed; clean, mild smell.',
+                            spoiledDesc:
+                                'Finger dents stay; sour or sharp odor.',
+                            icon: CupertinoIcons.hand_draw,
+                          ),
                         ),
                       ],
                     ),

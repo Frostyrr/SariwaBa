@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../constants/content/workflow_steps_data.dart';
 import '../../../constants/theme/app_colors.dart';
 import '../../../constants/theme/app_typography.dart';
+import '../../../widgets/common/sariwa_skeleton.dart';
 import '../../../widgets/dashboard/organoleptic_guidelines_dialog.dart';
 
 /// Concise iOS-style grouped How to Scan view without nested checklists or jargon.
@@ -72,7 +73,10 @@ class HowItWorksDashboardSection extends StatelessWidget {
                       for (var i = 0;
                           i < WorkflowStepsData.steps.length;
                           i++) ...[
-                        _buildStepRow(i + 1, WorkflowStepsData.steps[i]),
+                        SequentialSkeletonReveal(
+                          index: i,
+                          child: _buildStepRow(i + 1, WorkflowStepsData.steps[i]),
+                        ),
                         if (i < WorkflowStepsData.steps.length - 1)
                           const Divider(
                             height: 1,

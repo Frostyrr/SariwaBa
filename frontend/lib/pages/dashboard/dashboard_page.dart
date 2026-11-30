@@ -489,6 +489,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       history: classState.history,
                       controller: classController,
                       isDesktop: isDesktop,
+                      isLoadingHistory: classState.isLoadingHistory,
                       scrollController: controller,
                     ),
                   );
@@ -511,8 +512,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       onOpenHelpFaq: () => _navigateTo('Help'),
                       onOpenAdmin:
                           isAdmin ? () => _navigateTo('Admin') : null,
-                      onGoDownloads: () => authController.goToDownloads(),
-                      onGoHome: () => authController.goToLanding(),
+                      onGoDownloads: isNativeMobileDevice
+                          ? null
+                          : () => authController.goToDownloads(),
+                      onGoHome: isNativeMobileDevice
+                          ? null
+                          : () => authController.goToLanding(),
                     ),
                   );
                 } else {

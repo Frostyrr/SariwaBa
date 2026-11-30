@@ -1,4 +1,5 @@
 import '../../../widgets/common/media_permission_gate.dart';
+import '../../../widgets/common/sariwa_skeleton.dart';
 import '../../../widgets/common/user_avatar.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
@@ -54,6 +55,7 @@ class _AccountSettingsPageSectionState
     extends State<AccountSettingsPageSection> {
   bool _isClearingHistory = false;
   bool _isDeletingAccount = false;
+  bool _permissionsLoaded = false;
   bool _cameraAllowed = false;
   bool _photosAllowed = false;
   String? _statusBannerMessage;
@@ -71,6 +73,7 @@ class _AccountSettingsPageSectionState
       setState(() {
         _cameraAllowed = perms.cameraAllowed;
         _photosAllowed = perms.photosAllowed;
+        _permissionsLoaded = true;
       });
     }
   }
@@ -343,27 +346,44 @@ class _AccountSettingsPageSectionState
                           const SizedBox(height: 16),
                         ],
 
-                        if (widget.isGuestUser)
-                          _buildGuestCallout()
-                        else
-                          _buildProfileInfoCard(),
+                        SequentialSkeletonReveal(
+                          index: 0,
+                          child: widget.isGuestUser
+                              ? _buildGuestCallout()
+                              : _buildProfileInfoCard(),
+                        ),
                         const SizedBox(height: 16),
 
-                        _buildAppResourcesCard(),
+                        SequentialSkeletonReveal(
+                          index: 1,
+                          child: _buildAppResourcesCard(),
+                        ),
                         const SizedBox(height: 16),
 
                         if (!widget.isDesktop) ...[
-                          _buildPermissionsCard(),
+                          SequentialSkeletonReveal(
+                            index: 2,
+                            child: _buildPermissionsCard(),
+                          ),
                           const SizedBox(height: 16),
                         ],
 
-                        _buildSavedScansCard(),
+                        SequentialSkeletonReveal(
+                          index: 3,
+                          child: _buildSavedScansCard(),
+                        ),
 
                         if (!widget.isGuestUser) ...[
                           const SizedBox(height: 16),
-                          _buildAccountAccessCard(),
+                          SequentialSkeletonReveal(
+                            index: 4,
+                            child: _buildAccountAccessCard(),
+                          ),
                           const SizedBox(height: 16),
-                          _buildDangerZoneCard(),
+                          SequentialSkeletonReveal(
+                            index: 5,
+                            child: _buildDangerZoneCard(),
+                          ),
                         ],
 
                         const SizedBox(height: 16),
@@ -850,14 +870,21 @@ class _AccountSettingsPageSectionState
                 ],
               ),
             ),
-            CupertinoSwitch(
-              value: value,
-              activeTrackColor: SariwaColors.brandPrimary,
-              onChanged: (next) async {
-                HapticFeedback.selectionClick();
-                onChanged(next);
-              },
-            ),
+            if (!_permissionsLoaded)
+              const SariwaSkeletonBox(
+                width: 51,
+                height: 31,
+                borderRadius: BorderRadius.all(Radius.circular(999)),
+              )
+            else
+              CupertinoSwitch(
+                value: value,
+                activeTrackColor: SariwaColors.brandPrimary,
+                onChanged: (next) async {
+                  HapticFeedback.selectionClick();
+                  onChanged(next);
+                },
+              ),
           ],
         ),
       );
