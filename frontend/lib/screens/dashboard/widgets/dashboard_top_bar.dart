@@ -4,6 +4,7 @@ import '../../../constants/theme/app_colors.dart';
 import '../../../constants/theme/app_typography.dart';
 import '../../../models/auth/user_model.dart';
 import '../../../widgets/common/app_button.dart';
+import '../../../widgets/common/notification_bell_button.dart';
 import '../../../widgets/common/user_account_menu.dart';
 
 class DashboardTopBar extends StatelessWidget {
@@ -157,25 +158,9 @@ class DashboardTopBar extends StatelessWidget {
               ),
             const SizedBox(width: 12),
 
-            MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: onSyncHistory,
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: SariwaColors.borderLightTeal),
-                  ),
-                  child: const Icon(
-                    Icons.notifications_none_rounded,
-                    size: 19,
-                    color: SariwaColors.textPrimaryDark,
-                  ),
-                ),
-              ),
+            NotificationBellButton(
+              size: 38,
+              onTapFallback: onSyncHistory,
             ),
             const SizedBox(width: 10),
 

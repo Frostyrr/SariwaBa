@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/theme/app_colors.dart';
 import '../../constants/theme/app_typography.dart';
+import '../common/sariwa_toast.dart';
 import '../../controllers/classification/classification_controller.dart';
 import '../../models/classification/classification_result.dart';
 import '../../services/classification/classification_service.dart';
@@ -195,8 +196,9 @@ class _RoiCropperWidgetState extends State<RoiCropperWidget> {
       }
       final proposals = result.proposals;
       if (proposals.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No eye crop found. Adjust the crop or take a close-up.')),
+        SariwaToast.warning(
+          context,
+          'No eye crop found. Adjust the crop or take a close-up.',
         );
         return;
       }
@@ -246,8 +248,9 @@ class _RoiCropperWidgetState extends State<RoiCropperWidget> {
       }
     } catch (_) {
       if (mounted && isCurrent()) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Eye detection is unavailable. You can still crop manually.')),
+        SariwaToast.warning(
+          context,
+          'Eye detection is unavailable. You can still crop manually.',
         );
       }
     } finally {

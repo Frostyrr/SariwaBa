@@ -6,6 +6,8 @@ import '../../../models/classification/classification_result.dart';
 import '../../../constants/theme/app_colors.dart';
 import '../../../constants/theme/app_typography.dart';
 import '../../../utils/csv_export.dart';
+import '../../../widgets/common/sariwa_toast.dart';
+import '../../../widgets/common/smooth_web_scroll.dart';
 import '../../../widgets/dashboard/frosted_glass_card.dart';
 import '../../../widgets/dashboard/history_delete_dialog.dart';
 import '../../../widgets/dashboard/inspection_details_modal.dart';
@@ -150,32 +152,12 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
     final allOnPageSelected = pageIds.isNotEmpty && selectedOnPage == pageIds.length;
     final someOnPageSelected = selectedOnPage > 0 && !allOnPageSelected;
 
-    return SafeArea(
-      top: !widget.isDesktop,
-      bottom: false,
-      child: RefreshIndicator.adaptive(
-        color: const Color(0xFF111111),
-        onRefresh: () async {
-          HapticFeedback.lightImpact();
-          await widget.controller.loadHistory();
-        },
-        child: SingleChildScrollView(
-          controller: widget.scrollController,
-          physics: const AlwaysScrollableScrollPhysics(
-            parent: BouncingScrollPhysics(),
-          ),
-          padding: EdgeInsets.fromLTRB(
-            widget.isDesktop ? 32 : 0,
-            widget.isDesktop ? 40 : 0,
-            widget.isDesktop ? 32 : 0,
-            widget.isDesktop ? 32 : 128,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1320),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+    final scrollContent = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1320),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
                   if (widget.isDesktop)
                     // Desktop monochrome header with Hide/Show Stats pill
                     Row(
@@ -363,7 +345,34 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                 ],
               ),
             ),
+          );
+
+    return SafeArea(
+      top: !widget.isDesktop,
+      bottom: false,
+      child: RefreshIndicator.adaptive(
+        color: const Color(0xFF111111),
+        onRefresh: () async {
+          HapticFeedback.lightImpact();
+          await widget.controller.loadHistory();
+        },
+        child: SingleChildScrollView(
+          controller: widget.scrollController,
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
           ),
+          padding: EdgeInsets.fromLTRB(
+            widget.isDesktop ? 32 : 0,
+            widget.isDesktop ? 40 : 0,
+            widget.isDesktop ? 32 : 0,
+            widget.isDesktop ? 32 : 128,
+          ),
+          child: widget.scrollController != null
+              ? SmoothWebScrollChild(
+                  controller: widget.scrollController!,
+                  child: scrollContent,
+                )
+              : scrollContent,
         ),
       ),
     );
@@ -511,15 +520,14 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
           : () async {
               final downloaded = await exportAnalyticsCsv(filtered);
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      downloaded
-                          ? 'Exported ${filtered.length} history records to CSV.'
-                          : 'Could not export CSV.',
-                    ),
-                  ),
-                );
+                if (downloaded) {
+                  SariwaToast.success(
+                    context,
+                    'Exported ${filtered.length} history records to CSV.',
+                  );
+                } else {
+                  SariwaToast.error(context, 'Could not export CSV.');
+                }
               }
             },
       icon: const Icon(CupertinoIcons.arrow_down_doc, size: 16),
@@ -687,15 +695,17 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                               final downloaded =
                                   await exportAnalyticsCsv(filtered);
                               if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      downloaded
-                                          ? 'Exported ${filtered.length} history records to CSV.'
-                                          : 'Could not export CSV.',
-                                    ),
-                                  ),
-                                );
+                                if (downloaded) {
+                                  SariwaToast.success(
+                                    context,
+                                    'Exported ${filtered.length} history records to CSV.',
+                                  );
+                                } else {
+                                  SariwaToast.error(
+                                    context,
+                                    'Could not export CSV.',
+                                  );
+                                }
                               }
                             },
                     ),
@@ -1397,6 +1407,7 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   const Expanded(
                     flex: 3,
                     child: Text(
@@ -1540,21 +1551,29 @@ class _HistoryPageSectionState extends State<HistoryPageSection> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      _buildScanCropThumbnail(scan),
-                      const SizedBox(width: 12),
                       Expanded(
                         flex: 3,
-                        child: Text(
-                          _formatDesktopScanTitle(scanId),
-                          style: TextStyle(
-                            fontFamily: AppTypography.fontFamily,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            letterSpacing: -0.2,
-                            color: isSelected
-                                ? SariwaColors.brandPrimary
-                                : SariwaColors.inkSlate,
-                          ),
+                        child: Row(
+                          children: [
+                            _buildScanCropThumbnail(scan),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                _formatDesktopScanTitle(scanId),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: AppTypography.fontFamily,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  letterSpacing: -0.2,
+                                  color: isSelected
+                                      ? SariwaColors.brandPrimary
+                                      : SariwaColors.inkSlate,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       Expanded(

@@ -61,14 +61,20 @@ class WebFooter extends StatelessWidget {
                               semanticLabel: 'SariwaBa logo',
                             ),
                             const SizedBox(width: 10),
-                            const Text(
-                              'SariwaBa',
-                              style: TextStyle(
-                                fontFamily: AppTypography.fontFamily,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: -0.3,
-                                color: _inkPrimary,
+                            Image.asset(
+                              'assets/images/SariwaBa Text Only - Original Black.png',
+                              height: 18,
+                              fit: BoxFit.contain,
+                              semanticLabel: 'SariwaBa',
+                              errorBuilder: (_, _, _) => const Text(
+                                'SariwaBa',
+                                style: TextStyle(
+                                  fontFamily: AppTypography.fontFamily,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.3,
+                                  color: _inkPrimary,
+                                ),
                               ),
                             ),
                           ],
@@ -107,14 +113,20 @@ class WebFooter extends StatelessWidget {
                               semanticLabel: 'SariwaBa logo',
                             ),
                             const SizedBox(width: 8),
-                            const Text(
-                              'SariwaBa',
-                              style: TextStyle(
-                                fontFamily: AppTypography.fontFamily,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: -0.3,
-                                color: _inkPrimary,
+                            Image.asset(
+                              'assets/images/SariwaBa Text Only - Original Black.png',
+                              height: 16,
+                              fit: BoxFit.contain,
+                              semanticLabel: 'SariwaBa',
+                              errorBuilder: (_, _, _) => const Text(
+                                'SariwaBa',
+                                style: TextStyle(
+                                  fontFamily: AppTypography.fontFamily,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.3,
+                                  color: _inkPrimary,
+                                ),
                               ),
                             ),
                           ],

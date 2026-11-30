@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import urllib.parse
 import urllib.request
 
 from google.auth.transport import requests
@@ -36,8 +37,34 @@ def verify_google_token(token):
         return None
 
 
+def _allowed_client_ids():
+    ids = {os.getenv("GOOGLE_CLIENT_ID", "").strip()}
+    extra = os.getenv("GOOGLE_ALLOWED_CLIENT_IDS", "")
+    ids.update(i.strip() for i in extra.split(","))
+    return {i for i in ids if i}
+
+
+def _access_token_audience_ok(access_token):
+    """Reject access tokens issued to other OAuth clients (token substitution)."""
+    allowed = _allowed_client_ids()
+    if not allowed:
+        logger.error("GOOGLE_CLIENT_ID is not configured in environment variables.")
+        return False
+    query = urllib.parse.urlencode({"access_token": access_token})
+    with urllib.request.urlopen(
+        f"https://oauth2.googleapis.com/tokeninfo?{query}", timeout=10
+    ) as resp:
+        info = json.loads(resp.read().decode("utf-8"))
+    return info.get("aud") in allowed or info.get("azp") in allowed
+
+
 def verify_google_access_token(access_token):
     try:
+        if not access_token or not isinstance(access_token, str):
+            return None
+        if not _access_token_audience_ok(access_token):
+            logger.warning("Google access token rejected: audience mismatch.")
+            return None
         req = urllib.request.Request(
             "https://www.googleapis.com/oauth2/v3/userinfo",
             headers={"Authorization": f"Bearer {access_token}"},

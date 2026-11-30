@@ -72,10 +72,6 @@ urlpatterns = [
     path('health/', health_check, name='health-check'),
     path('api/v1/app/latest/', latest_android_release, name='app-latest-release'),
 
-    # DRF Swagger View
-    path('api/schema/', SpectacularAPIView.as_view(), name='schema',),
-    path('docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
-
 
 
     # Authentication & User Profile routes (/api/v1/auth/...)
@@ -96,6 +92,11 @@ urlpatterns = [
 
 
 if settings.DEBUG:
+    # API docs are only exposed in local development.
+    urlpatterns += [
+        path('api/schema/', SpectacularAPIView.as_view(), name='schema',),
+        path('docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
+    ]
     urlpatterns += static(
         settings.MEDIA_URL,
         document_root=settings.MEDIA_ROOT

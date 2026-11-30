@@ -23,6 +23,7 @@ import '../../constants/theme/app_typography.dart';
 import '../../widgets/classification/roi_cropper_widget.dart';
 import '../../widgets/common/media_permission_gate.dart';
 import '../../widgets/common/sariwa_scrollbar.dart';
+import '../../widgets/common/sariwa_toast.dart';
 import '../../widgets/dashboard/dashboard_sidebar.dart';
 import '../../widgets/dashboard/organoleptic_guidelines_dialog.dart';
 import 'sections/admin_page_section.dart';
@@ -53,8 +54,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   bool _isNavIdle = false;
   bool _hasInputFocus = false;
   Timer? _navIdleTimer;
-  OverlayEntry? _topToastEntry;
-  Timer? _topToastTimer;
   BuildContext? _cropModalContext;
 
   int _navOrder(String nav) {
@@ -280,9 +279,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   @override
   void dispose() {
     _navIdleTimer?.cancel();
-    _topToastTimer?.cancel();
-    _topToastEntry?.remove();
-    _topToastEntry = null;
     FocusManager.instance.removeListener(_handleFocusManagerChange);
     _inspectionScrollController.dispose();
     _historyScrollController.dispose();
@@ -317,7 +313,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         final msg = next.successMessage!;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
-          _showTopScanToast(msg);
+          SariwaToast.success(context, msg);
           ref.read(classificationControllerProvider.notifier).clearNotification();
         });
       }
@@ -648,13 +644,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                                   ),
                           onNavSelected: (nav) {
                             if (nav == 'Admin' && !isAdmin) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Administrator privileges required.',
-                                  ),
-                                  backgroundColor: SariwaColors.statusSpoiled,
-                                ),
+                              SariwaToast.error(
+                                context,
+                                'Administrator privileges required.',
                               );
                               return;
                             }
@@ -862,97 +854,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     );
   }
 
-  void _showTopScanToast(String message) {
-    _topToastTimer?.cancel();
-    _topToastEntry?.remove();
-    _topToastEntry = null;
-
-    final overlay = Overlay.maybeOf(context);
-    if (overlay == null) return;
-
-    late OverlayEntry entry;
-    entry = OverlayEntry(
-      builder: (ctx) => Positioned(
-        top: MediaQuery.paddingOf(ctx).top + 12,
-        left: 16,
-        right: 16,
-        child: IgnorePointer(
-          ignoring: true,
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 380),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0.0, end: 1.0),
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                builder: (context, value, child) => Opacity(
-                  opacity: value,
-                  child: Transform.translate(
-                    offset: Offset(0, -10 * (1 - value)),
-                    child: child,
-                  ),
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 11,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF111111),
-                      borderRadius: BorderRadius.circular(999),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.18),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          CupertinoIcons.checkmark_circle_fill,
-                          color: Color(0xFF6EE7B7),
-                          size: 17,
-                        ),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: Text(
-                            message,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: AppTypography.fontFamily,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    _topToastEntry = entry;
-    overlay.insert(entry);
-    _topToastTimer = Timer(const Duration(seconds: 3), () {
-      if (_topToastEntry == entry) {
-        entry.remove();
-        _topToastEntry = null;
-      }
-    });
-  }
 
   Future<void> _showMobileVerdictSheet({
     required dynamic result,

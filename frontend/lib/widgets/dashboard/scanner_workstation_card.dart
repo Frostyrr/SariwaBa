@@ -531,15 +531,19 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
     Widget buildOption(AnatomicalRegion region, String label, IconData icon) {
       final isSelected = selected == region;
       return Expanded(
-        child: GestureDetector(
-          onTap: state.isClassifying
-              ? null
-              : () {
-                  HapticFeedback.selectionClick();
-                  controller.selectRegion(region);
-                },
-          behavior: HitTestBehavior.opaque,
-          child: AnimatedContainer(
+        child: MouseRegion(
+          cursor: state.isClassifying
+              ? SystemMouseCursors.basic
+              : SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: state.isClassifying
+                ? null
+                : () {
+                    HapticFeedback.selectionClick();
+                    controller.selectRegion(region);
+                  },
+            behavior: HitTestBehavior.opaque,
+            child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             curve: Curves.easeOutCubic,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -590,6 +594,7 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
               ],
             ),
           ),
+        ),
         ),
       );
     }

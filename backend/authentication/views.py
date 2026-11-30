@@ -1,4 +1,5 @@
 import logging
+import os
 import time
 from django.contrib.auth.models import User
 from django.db import transaction
@@ -9,6 +10,7 @@ from rest_framework import status
 from rest_framework.decorators import (
     api_view,
     permission_classes,
+    throttle_classes,
 )
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework_simplejwt.tokens import RefreshToken, TokenError
@@ -17,15 +19,18 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from rest_framework.exceptions import AuthenticationFailed
 
 from .models import UserProfile, LoginAuditLog
+from .throttles import AuthRateThrottle
 from .services.google_auth_service import verify_google_access_token, verify_google_token
 
 logger = logging.getLogger(__name__)
 
 
 def _get_client_ip(request):
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        return x_forwarded_for.split(",")[0].strip()
+    # Only trust X-Forwarded-For when explicitly deployed behind a reverse proxy.
+    if os.getenv("TRUST_X_FORWARDED_FOR", "").lower() == "true":
+        x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
+        if x_forwarded_for:
+            return x_forwarded_for.split(",")[-1].strip()
     return request.META.get("REMOTE_ADDR")
 
 
@@ -78,6 +83,7 @@ class SafeTokenRefreshView(TokenRefreshView):
 # Google Authentication Endpoint
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([AuthRateThrottle])
 def google_auth(request):
     client_ip = _get_client_ip(request)
     user_agent = _get_user_agent(request)
@@ -303,12 +309,12 @@ def logout(request):
         token = RefreshToken(refresh_token)
         token.blacklist()
         return Response(status=status.HTTP_204_NO_CONTENT)
-    except TokenError as e:
+    except TokenError:
         return Response(
             {
                 "error": {
                     "code": "INVALID_TOKEN",
-                    "message": str(e)
+                    "message": "Refresh token is invalid or expired."
                 }
             },
             status=status.HTTP_400_BAD_REQUEST

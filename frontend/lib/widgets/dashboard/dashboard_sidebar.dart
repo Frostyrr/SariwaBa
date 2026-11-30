@@ -262,17 +262,23 @@ class DashboardSidebar extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  const Flexible(
-                    child: Text(
-                      'SariwaBa',
-                      style: TextStyle(
-                        fontFamily: 'Geist',
-                        fontSize: 16,
-                        fontWeight: FontWeight.w400,
-                        letterSpacing: AppTypography.defaultLetterSpacing,
-                        color: SariwaColors.textPrimaryDark,
+                  Flexible(
+                    child: Image.asset(
+                      'assets/images/SariwaBa Text Only - Original Black.png',
+                      height: 18,
+                      fit: BoxFit.contain,
+                      semanticLabel: 'SariwaBa',
+                      errorBuilder: (_, _, _) => const Text(
+                        'SariwaBa',
+                        style: TextStyle(
+                          fontFamily: 'Geist',
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: AppTypography.defaultLetterSpacing,
+                          color: SariwaColors.textPrimaryDark,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -379,28 +385,35 @@ class DashboardSidebar extends StatelessWidget {
           ),
           if (isGuestUser) ...[
             const SizedBox(height: 12),
-            MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
                 onTap: onConnectGoogle,
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Connect with Google',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                mouseCursor: SystemMouseCursors.click,
+                borderRadius: BorderRadius.circular(8),
+                hoverColor: Colors.black.withValues(alpha: 0.04),
+                splashColor: Colors.black.withValues(alpha: 0.06),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Connect with Google',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF111111),
+                        ),
+                      ),
+                      SizedBox(width: 4),
+                      Icon(
+                        CupertinoIcons.arrow_right,
+                        size: 12,
                         color: Color(0xFF111111),
                       ),
-                    ),
-                    SizedBox(width: 4),
-                    Icon(
-                      CupertinoIcons.arrow_right,
-                      size: 12,
-                      color: Color(0xFF111111),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

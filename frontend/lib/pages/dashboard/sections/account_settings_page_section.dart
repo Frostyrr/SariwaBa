@@ -10,6 +10,7 @@ import '../../../controllers/auth/auth_controller.dart';
 import '../../../controllers/classification/classification_controller.dart';
 import '../../../models/auth/user_model.dart';
 import '../../../widgets/dashboard/frosted_glass_card.dart';
+import '../../../widgets/legal/legal_consent_note.dart';
 
 /// Streamlined Account Settings view with plain, concise copy and zero technical jargon.
 class AccountSettingsPageSection extends StatefulWidget {
@@ -364,6 +365,28 @@ class _AccountSettingsPageSectionState
                           const SizedBox(height: 16),
                           _buildDangerZoneCard(),
                         ],
+
+                        const SizedBox(height: 16),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 8,
+                          children: [
+                            TextButton(
+                              onPressed: () => showLegalDocument(
+                                context,
+                                LegalDocument.privacy,
+                              ),
+                              child: const Text('Privacy Notice'),
+                            ),
+                            TextButton(
+                              onPressed: () => showLegalDocument(
+                                context,
+                                LegalDocument.terms,
+                              ),
+                              child: const Text('Terms of Service'),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),

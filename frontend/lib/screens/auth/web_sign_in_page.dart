@@ -10,6 +10,7 @@ import '../../widgets/auth/google_auth_button.dart';
 import '../../widgets/common/ambient_stage_backdrop.dart';
 import '../../widgets/common/concentric_teal_ripples.dart';
 import '../../widgets/common/staggered_reveal.dart';
+import '../../widgets/legal/legal_consent_note.dart';
 
 /// Monochrome Sign-In Page ("95% Monochrome + 5% Surgical Teal"):
 /// - Desktop (`>= 768px`): Left showcase (`flex: 6`) with large interactive 3D laptop,
@@ -440,15 +441,21 @@ class WebSignInPage extends ConsumerWidget {
           staggerStep: _staggerStep,
           duration: _staggerDuration,
           slideOffset: Offset(0, 8),
-          child: Text(
-            'Guest scans stay in this browser. Sign in anytime to sync.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: 12,
-              fontWeight: FontWeight.w400,
-              color: _inkMuted,
-            ),
+          child: Column(
+            children: [
+              Text(
+                'Guest scans stay in this browser. Sign in anytime to sync.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w400,
+                  color: _inkMuted,
+                ),
+              ),
+              SizedBox(height: 12),
+              LegalConsentNote(textColor: _inkMuted, linkColor: _inkPrimary),
+            ],
           ),
         ),
       ],
