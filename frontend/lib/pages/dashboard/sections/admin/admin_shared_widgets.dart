@@ -7,6 +7,7 @@ import '../../../../constants/theme/app_colors.dart';
 import '../../../../constants/theme/app_typography.dart';
 import '../../../../controllers/admin/admin_controller.dart';
 import '../../../../widgets/common/sariwa_scrollbar.dart';
+import '../../../../widgets/common/sariwa_skeleton.dart';
 
 /// Shared monochrome surface container for Admin Console sections.
 class AdminSurfaceCard extends StatelessWidget {
@@ -175,6 +176,7 @@ class AdminMetricStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLoadingStats = state.isLoading && state.stats == null;
     final totals = state.stats?.totals;
     final dist = state.stats?.distribution;
     final latency = state.stats?.latency;
@@ -185,12 +187,16 @@ class AdminMetricStrip extends StatelessWidget {
         value: totals?.totalInspectors.toString() ?? '—',
         subtitle: '${totals?.activeInspectorsToday ?? 0} active today',
         dotColor: const Color(0xFF737373),
+        isLoading: isLoadingStats,
+        sequenceIndex: 0,
       ),
       _MiniKpiCard(
         eyebrow: 'TOTAL SCANS',
         value: totals?.totalScans.toString() ?? '—',
         subtitle: '${totals?.scansToday ?? 0} today',
         dotColor: const Color(0xFF0F766E),
+        isLoading: isLoadingStats,
+        sequenceIndex: 1,
       ),
       _MiniKpiCard(
         eyebrow: 'FRESH RATE',
@@ -198,12 +204,16 @@ class AdminMetricStrip extends StatelessWidget {
         subtitle:
             '${dist?.freshCount ?? 0} Fresh · ${dist?.notFreshCount ?? 0} Not Fresh',
         dotColor: const Color(0xFF047857),
+        isLoading: isLoadingStats,
+        sequenceIndex: 2,
       ),
       _MiniKpiCard(
         eyebrow: 'AVG. SPEED',
         value: '${latency?.averageLatencyMs.toStringAsFixed(0) ?? '—'} ms',
         subtitle: 'Response time',
         dotColor: const Color(0xFF737373),
+        isLoading: isLoadingStats,
+        sequenceIndex: 3,
       ),
     ];
 
@@ -252,12 +262,16 @@ class _MiniKpiCard extends StatelessWidget {
   final String value;
   final String subtitle;
   final Color dotColor;
+  final bool isLoading;
+  final int sequenceIndex;
 
   const _MiniKpiCard({
     required this.eyebrow,
     required this.value,
     required this.subtitle,
     required this.dotColor,
+    this.isLoading = false,
+    this.sequenceIndex = 0,
   });
 
   @override
@@ -302,31 +316,47 @@ class _MiniKpiCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Text(
-            value,
-            style: const TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: 24,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.6,
-              height: 1.05,
-              color: Color(0xFF111111),
-              fontFeatures: [ui.FontFeature.tabularFigures()],
+          if (isLoading) ...[
+            SariwaSkeletonBox(
+              width: 56,
+              height: 24,
+              sequenceIndex: sequenceIndex,
+              borderRadius: const BorderRadius.all(Radius.circular(6)),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: 12,
-              fontWeight: FontWeight.w400,
-              color: Color(0xFF71717A),
-              fontFeatures: [ui.FontFeature.tabularFigures()],
+            const SizedBox(height: 6),
+            SariwaSkeletonBox(
+              width: 88,
+              height: 12,
+              sequenceIndex: sequenceIndex + 1,
+              borderRadius: const BorderRadius.all(Radius.circular(6)),
             ),
-          ),
+          ] else ...[
+            Text(
+              value,
+              style: const TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: 24,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.6,
+                height: 1.05,
+                color: Color(0xFF111111),
+                fontFeatures: [ui.FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+                color: Color(0xFF71717A),
+                fontFeatures: [ui.FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
         ],
       ),
     );

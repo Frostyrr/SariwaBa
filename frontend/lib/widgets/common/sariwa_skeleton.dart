@@ -335,7 +335,7 @@ class RecentScansSkeletonList extends StatelessWidget {
   }
 }
 
-/// Sequential skeleton layout for the Admin Console while dashboard stats load.
+/// Sequential skeleton layout for the Admin Console tab content while data loads.
 class AdminOverviewSkeleton extends StatelessWidget {
   const AdminOverviewSkeleton({super.key});
 
@@ -347,38 +347,22 @@ class AdminOverviewSkeleton extends StatelessWidget {
       children: [
         SequentialSkeletonReveal(
           index: 0,
-          child: Row(
-            children: [
-              Expanded(
-                child: SariwaSkeletonBox(
-                  height: 108,
-                  sequenceIndex: 0,
-                  borderRadius: const BorderRadius.all(Radius.circular(16)),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: SariwaSkeletonBox(
-                  height: 108,
-                  sequenceIndex: 1,
-                  borderRadius: const BorderRadius.all(Radius.circular(16)),
-                ),
-              ),
-            ],
+          child: SariwaSkeletonBox(
+            height: 48,
+            sequenceIndex: 0,
+            borderRadius: const BorderRadius.all(Radius.circular(14)),
           ),
         ),
-        const SizedBox(height: 16),
-        for (var i = 0; i < 3; i++) ...[
-          SequentialSkeletonReveal(
-            index: i + 2,
-            child: SariwaSkeletonBox(
-              height: 54,
-              sequenceIndex: i + 2,
-              borderRadius: const BorderRadius.all(Radius.circular(12)),
-            ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
           ),
-          if (i < 2) const SizedBox(height: 10),
-        ],
+          child: const RecentScansSkeletonList(count: 4),
+        ),
       ],
     );
   }

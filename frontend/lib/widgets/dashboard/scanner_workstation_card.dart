@@ -13,6 +13,7 @@ import '../../constants/theme/app_colors.dart';
 import '../../constants/theme/timber_typography.dart';
 import '../classification/eye_zoom_modal.dart';
 import '../classification/responsive_image_upload_zone.dart';
+import '../common/sariwa_skeleton.dart';
 import '../common/staggered_reveal.dart';
 import 'frosted_glass_card.dart';
 
@@ -258,6 +259,10 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
           ),
           const SizedBox(height: 12),
         ],
+        if (state.isFindingEyes) ...[
+          _buildDetectingEyesHeaderBar(),
+          const SizedBox(height: 10),
+        ],
         // Full-frame BoxFit.contain viewport (clamped 3:4..4:3 with soft #F4F4F5 surface on mobile)
         Builder(
           builder: (context) {
@@ -470,7 +475,10 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
             );
           },
         ),
-        if (state.eyeProposals.isNotEmpty) ...[
+        if (state.isFindingEyes && state.eyeProposals.isEmpty) ...[
+          SizedBox(height: isMobileScreen ? 10 : 12),
+          _buildEyeFilmstripSkeleton(),
+        ] else if (state.eyeProposals.isNotEmpty) ...[
           SizedBox(height: isMobileScreen ? 10 : 12),
           _buildEyeFilmstrip(state, controller),
         ],
@@ -711,6 +719,76 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
               border: Border.all(color: SariwaColors.cardSurfaceLight.withValues(alpha: 0.28)),
             ),
             child: Icon(icon, size: 17, color: Colors.white),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDetectingEyesHeaderBar() {
+    return Container(
+      key: const Key('detecting_eyes_status_bar'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFAFAFB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: const Color(0xFF0F766E).withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(7),
+            ),
+            child: const Center(
+              child: SizedBox(
+                width: 13,
+                height: 13,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Color(0xFF0F766E),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Text(
+              'Detecting Tilapia eyes...',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF111111),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEyeFilmstripSkeleton() {
+    return SizedBox(
+      key: const Key('eye_filmstrip_skeleton'),
+      height: 76,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: 3,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (_, index) => SequentialSkeletonReveal(
+          index: index,
+          child: SariwaSkeletonBox(
+            width: 84,
+            height: 76,
+            sequenceIndex: index,
+            borderRadius: const BorderRadius.all(Radius.circular(12)),
           ),
         ),
       ),

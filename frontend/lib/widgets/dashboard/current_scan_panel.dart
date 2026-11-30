@@ -8,7 +8,6 @@ import '../../controllers/classification/classification_controller.dart';
 import '../../models/classification/classification_result.dart';
 import '../../services/classification/classification_service.dart';
 import '../classification/eye_zoom_modal.dart';
-import '../common/sariwa_skeleton.dart';
 import 'frosted_glass_card.dart';
 
 /// Current-scan right column (wide) / stacked panel (narrow) containing:
@@ -47,10 +46,8 @@ class CurrentScanPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (state.hasSelectedImage) ...[
-            if (state.isFindingEyes) ...[
-              _buildDetectingEyesBanner(),
-              const SizedBox(height: 12),
-            ] else if (state.alreadyCloseUpEye || state.alreadyCloseUpGill) ...[
+            if (!state.isFindingEyes &&
+                (state.alreadyCloseUpEye || state.alreadyCloseUpGill)) ...[
               _buildCloseUpDetectedBanner(isGill: state.alreadyCloseUpGill),
               const SizedBox(height: 12),
             ],
@@ -84,10 +81,8 @@ class CurrentScanPanel extends StatelessWidget {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (state.isFindingEyes) ...[
-            _buildDetectingEyesBanner(),
-            const SizedBox(height: 16),
-          ] else if (state.alreadyCloseUpEye || state.alreadyCloseUpGill) ...[
+          if (!state.isFindingEyes &&
+              (state.alreadyCloseUpEye || state.alreadyCloseUpGill)) ...[
             _buildCloseUpDetectedBanner(isGill: state.alreadyCloseUpGill),
             const SizedBox(height: 16),
           ],
@@ -433,10 +428,6 @@ class CurrentScanPanel extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  Widget _buildDetectingEyesBanner() {
-    return const DetectingEyesSkeletonCard();
   }
 
   Widget _buildCloseUpDetectedBanner({bool isGill = false}) {
