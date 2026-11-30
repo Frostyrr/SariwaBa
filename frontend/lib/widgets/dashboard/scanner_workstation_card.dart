@@ -300,12 +300,22 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
                   return Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.memory(
-                        bytes,
-                        fit: BoxFit.contain,
-                        width: containerSize.width,
-                        height: containerSize.height,
-                      ),
+                      if (ClassificationController.isHeicHeader(bytes))
+                        _buildHeicPreviewPlaceholder(
+                          state.selectedImageName,
+                          isMobileScreen: isMobileScreen,
+                        )
+                      else
+                        Image.memory(
+                          bytes,
+                          fit: BoxFit.contain,
+                          width: containerSize.width,
+                          height: containerSize.height,
+                          errorBuilder: (_, _, _) => _buildHeicPreviewPlaceholder(
+                            state.selectedImageName,
+                            isMobileScreen: isMobileScreen,
+                          ),
+                        ),
                       if (state.eyeProposals.isNotEmpty)
                         for (int i = 0; i < state.eyeProposals.length; i++)
                           _buildProposalMarker(
@@ -900,6 +910,64 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
           ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildHeicPreviewPlaceholder(
+    String? filename, {
+    required bool isMobileScreen,
+  }) {
+    final primaryColor =
+        isMobileScreen ? const Color(0xFF111111) : Colors.white;
+    final secondaryColor =
+        isMobileScreen ? const Color(0xFF71717A) : Colors.white70;
+    final badgeColor = isMobileScreen
+        ? Colors.black.withValues(alpha: 0.06)
+        : Colors.white.withValues(alpha: 0.12);
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: badgeColor,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                CupertinoIcons.photo_on_rectangle,
+                color: primaryColor,
+                size: 28,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              filename ?? 'HEIC Photo Ready',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: primaryColor,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'HEIC preview unavailable here — ready to detect & classify.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 12,
+                color: secondaryColor,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
