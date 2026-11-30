@@ -8,6 +8,7 @@ import '../../../controllers/admin/admin_controller.dart';
 import '../../../controllers/auth/auth_controller.dart';
 import '../../../models/admin/admin_user_model.dart';
 import '../../../widgets/common/sariwa_scrollbar.dart';
+import '../../../widgets/common/sariwa_skeleton.dart';
 import '../../../widgets/common/sariwa_toast.dart';
 import '../../../widgets/common/smooth_web_scroll.dart';
 import '../../../widgets/dashboard/frosted_glass_card.dart';
@@ -92,12 +93,8 @@ class _AdminPageSectionState extends ConsumerState<AdminPageSection> {
             // Active Tab Content
             if (adminState.isLoading && adminState.stats == null)
               const Padding(
-                padding: EdgeInsets.symmetric(vertical: 48),
-                child: Center(
-                  child: CircularProgressIndicator(
-                    color: SariwaColors.brandPrimary,
-                  ),
-                ),
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: AdminOverviewSkeleton(),
               )
             else
               _buildActiveTabContent(adminState, adminCtrl, currentUser),

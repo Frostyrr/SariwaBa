@@ -8,6 +8,7 @@ import '../../controllers/classification/classification_controller.dart';
 import '../../models/classification/classification_result.dart';
 import '../../services/classification/classification_service.dart';
 import '../classification/eye_zoom_modal.dart';
+import '../common/sariwa_skeleton.dart';
 import 'frosted_glass_card.dart';
 
 /// Current-scan right column (wide) / stacked panel (narrow) containing:
@@ -433,32 +434,7 @@ class CurrentScanPanel extends StatelessWidget {
   }
 
   Widget _buildDetectingEyesBanner() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: SariwaColors.brandPrimary.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: SariwaColors.brandPrimary.withValues(alpha: 0.22),
-        ),
-      ),
-      child: const Row(
-        children: [
-          CupertinoActivityIndicator(radius: 8),
-          SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Detecting Tilapia eyes...',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: SariwaColors.brandPrimary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    return const DetectingEyesSkeletonCard();
   }
 
   Widget _buildCloseUpDetectedBanner({bool isGill = false}) {
