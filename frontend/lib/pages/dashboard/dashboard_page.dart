@@ -50,6 +50,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   bool _isPushTransition = false; // true = full iOS Settings push/pop slide
   bool _isSidebarCollapsed = false;
   bool _isCropModalOpen = false;
+  bool _isVerdictSheetOpen = false;
   bool _isNavScrolling = false;
   bool _isNavIdle = false;
   bool _hasInputFocus = false;
@@ -326,11 +327,16 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           if (AppBreakpoints.isMobile(MediaQuery.of(context).size.width)) {
+            setState(() => _isVerdictSheetOpen = true);
             _showMobileVerdictSheet(
               result: result,
               cropBytes: cropBytes,
               controller: ref.read(classificationControllerProvider.notifier),
-            );
+            ).whenComplete(() {
+              if (mounted) {
+                setState(() => _isVerdictSheetOpen = false);
+              }
+            });
           }
         });
       }
@@ -363,8 +369,36 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final isAdmin = user?.isAdmin == true;
     final viewportWidth = MediaQuery.of(context).size.width;
     final isMobileViewport = AppBreakpoints.isMobile(viewportWidth);
+    final isSubPage =
+        _activeNav == 'HowItWorks' ||
+        _activeNav == 'Help' ||
+        _activeNav == 'Admin';
+    final isOtherTab = _activeNav != 'Inspection' && _activeNav != 'Scanner';
+    final canClearSelectedPhoto =
+        (_activeNav == 'Inspection' || _activeNav == 'Scanner') &&
+        classState.hasSelectedImage &&
+        !classState.isClassifying;
+    final shouldInterceptBack =
+        isMobileViewport && (isSubPage || isOtherTab || canClearSelectedPhoto);
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    return PopScope(
+      canPop: !shouldInterceptBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (isSubPage) {
+          _navigateTo('Settings');
+        } else if (isOtherTab) {
+          _navigateTo('Inspection');
+        } else if (canClearSelectedPhoto) {
+          classController.clearSelection();
+          SariwaToast.info(
+            context,
+            'Photo cleared. Press back again to exit.',
+            duration: const Duration(seconds: 2),
+          );
+        }
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: DashboardLightTheme(
         child: DefaultTextStyle.merge(
@@ -429,6 +463,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       isGuestUser: isGuestUser,
                       isDesktop: isDesktop,
                       isModalEffectivelyOpen: isModalEffectivelyOpen,
+                      deferResultCard: _isVerdictSheetOpen,
                       classState: classState,
                       classController: classController,
                       onConnectGoogle: () =>
@@ -712,6 +747,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           ),
         ),
       ),
+    ),
     );
   }
 

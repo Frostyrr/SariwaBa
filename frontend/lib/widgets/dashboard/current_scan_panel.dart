@@ -21,6 +21,7 @@ class CurrentScanPanel extends StatelessWidget {
   final ClassificationState state;
   final ClassificationController controller;
   final bool isWide;
+  final bool deferResultCard;
   final VoidCallback onAdjustCrop;
   final VoidCallback? onViewHistory;
 
@@ -29,6 +30,7 @@ class CurrentScanPanel extends StatelessWidget {
     required this.state,
     required this.controller,
     required this.isWide,
+    this.deferResultCard = false,
     required this.onAdjustCrop,
     this.onViewHistory,
   });
@@ -52,7 +54,7 @@ class CurrentScanPanel extends StatelessWidget {
               _buildCloseUpDetectedBanner(isGill: state.alreadyCloseUpGill),
               const SizedBox(height: 12),
             ],
-            if (state.latestResult != null) ...[
+            if (state.latestResult != null && !deferResultCard) ...[
               _buildResultCard(context, state.latestResult!),
               const SizedBox(height: 16),
             ] else if (state.errorMessage != null) ...[
@@ -69,7 +71,7 @@ class CurrentScanPanel extends StatelessWidget {
     } else if (!state.hasSelectedImage) {
       panelKey = 'idle';
       body = _buildIdleState();
-    } else if (state.latestResult != null) {
+    } else if (state.latestResult != null && !deferResultCard) {
       panelKey =
           'result_${state.latestResult!.scanId ?? state.latestResult!.label}_${state.selectedEyeProposalIndex}';
       body = _buildResultCard(context, state.latestResult!);

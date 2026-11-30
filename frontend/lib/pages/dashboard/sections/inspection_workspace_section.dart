@@ -26,6 +26,7 @@ class InspectionWorkspaceSection extends StatelessWidget {
   final bool isGuestUser;
   final bool isDesktop;
   final bool isModalEffectivelyOpen;
+  final bool deferResultCard;
   final ClassificationState classState;
   final ClassificationController classController;
   final VoidCallback onConnectGoogle;
@@ -44,6 +45,7 @@ class InspectionWorkspaceSection extends StatelessWidget {
     required this.isGuestUser,
     required this.isDesktop,
     required this.isModalEffectivelyOpen,
+    this.deferResultCard = false,
     required this.classState,
     required this.classController,
     required this.onConnectGoogle,
@@ -185,6 +187,7 @@ class InspectionWorkspaceSection extends StatelessWidget {
                                   state: classState,
                                   controller: classController,
                                   isWide: false,
+                                  deferResultCard: deferResultCard,
                                   onAdjustCrop: onOpenCropModal,
                                   onViewHistory: onViewMore,
                                 ),

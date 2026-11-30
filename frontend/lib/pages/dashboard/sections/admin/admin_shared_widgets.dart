@@ -358,6 +358,9 @@ class AdminTabSwitcher extends StatelessWidget {
         builder: (context, scrollController) => SingleChildScrollView(
           controller: scrollController,
           scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
           child: Row(
             children: [
               _TabPill(
