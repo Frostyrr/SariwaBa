@@ -21,11 +21,18 @@ load_dotenv(BASE_DIR / '.env')
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
+# SECURITY WARNING: don't run with debug turned on in production!
+# Defaults to False so a missing .env never exposes debug pages; local .env sets DEBUG=True.
+DEBUG = os.getenv('DEBUG', 'False').lower() == 'true'
+
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv('SECRET_KEY')
-
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('DEBUG', 'True').lower() == 'true'
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = 'django-insecure-local-dev-only'
+    else:
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured('SECRET_KEY must be set when DEBUG is False.')
 EXPERIMENTAL_VALIDATOR_DEMO = DEBUG and os.getenv('EXPERIMENTAL_VALIDATOR_DEMO', '').lower() == 'true'
 VALIDATOR_LOCAL_TEST_CHECKPOINT = os.getenv('VALIDATOR_LOCAL_TEST_CHECKPOINT', '') if DEBUG else ''
 
@@ -65,16 +72,22 @@ MIDDLEWARE = [
 # CORS Configuration
 _cors_origins = os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:7357,http://127.0.0.1:7357')
 CORS_ALLOWED_ORIGINS = [origin.strip() for origin in _cors_origins.split(',') if origin.strip()]
-CORS_ALLOW_CREDENTIALS = True
+# API uses Bearer tokens (no cookies), so credentialed CORS is unnecessary.
+CORS_ALLOW_CREDENTIALS = False
 
 # Django REST Framework & SimpleJWT
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'authentication.authentication.ActiveUserJWTAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.AllowAny',
     ),
+    # Scoped rates are applied only on sign-in and ML endpoints (see throttles.py).
+    'DEFAULT_THROTTLE_RATES': {
+        'auth': os.getenv('THROTTLE_AUTH_RATE', '20/min'),
+        'classify': os.getenv('THROTTLE_CLASSIFY_RATE', '60/min'),
+    },
 
     'DEFAULT_SCHEMA_CLASS': (
         "drf_spectacular.openapi.AutoSchema"
@@ -192,4 +205,17 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
 # Minimum freshness classifier confidence floor to abstain on near-50/50 coin-flip outputs
 FRESHNESS_MIN_CONFIDENCE = float(os.getenv("FRESHNESS_MIN_CONFIDENCE", "0.55"))
+
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+
+# Production-only HTTPS hardening (opt-in so LAN/HTTP demos keep working).
+if not DEBUG and os.getenv('ENABLE_HTTPS_HARDENING', '').lower() == 'true':
+    SECURE_SSL_REDIRECT = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 

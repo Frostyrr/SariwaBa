@@ -13,6 +13,7 @@ import '../../services/storage/token_storage.dart';
 import '../../services/update/app_update_service.dart';
 import '../../widgets/auth/google_auth_button.dart';
 import '../../widgets/common/concentric_teal_ripples.dart';
+import '../../widgets/legal/legal_consent_note.dart';
 
 /// Native Mobile Welcome & Sign-In Screen (`!kIsWeb` — Android & iOS).
 /// Follows SariwaBa's "95% Monochrome + 5% Surgical Teal" system:
@@ -410,6 +411,10 @@ class _MobileWelcomePageState extends ConsumerState<MobileWelcomePage> {
                           height: 1.4,
                           color: MobileWelcomePage._inkMuted,
                         ),
+                      ),
+                      const SizedBox(height: 10),
+                      const LegalConsentNote(
+                        textColor: MobileWelcomePage._inkMuted,
                       ),
                     ],
                   ),

@@ -274,8 +274,17 @@ def admin_update_user_role(request, user_id):
         )
 
     profile = _get_or_create_profile(target_user)
+    old_role = profile.role
     profile.role = new_role
     profile.save()
+
+    LoginAuditLog.objects.create(
+        email=target_user.email,
+        ip_address=request.META.get("REMOTE_ADDR"),
+        user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+        status="SUCCESS",
+        failure_reason=f"Role changed {old_role} -> {new_role} by admin {request.user.email}",
+    )
 
     return Response(
         {
@@ -319,7 +328,10 @@ def admin_toggle_suspension(request, user_id):
     profile = _get_or_create_profile(target_user)
     explicit_suspend = request.data.get("is_suspended")
     if explicit_suspend is not None:
-        profile.is_suspended = bool(explicit_suspend)
+        if isinstance(explicit_suspend, str):
+            profile.is_suspended = explicit_suspend.strip().lower() in {"true", "1", "yes"}
+        else:
+            profile.is_suspended = bool(explicit_suspend)
     else:
         profile.is_suspended = not profile.is_suspended
 
@@ -460,9 +472,9 @@ def admin_health(request):
             cursor.fetchone()
         db_latency_ms = round((time.perf_counter() - db_start) * 1000, 2)
         db_status = "HEALTHY"
-    except Exception as exc:
+    except Exception:
         db_latency_ms = round((time.perf_counter() - db_start) * 1000, 2)
-        db_status = f"DEGRADED: {exc}"
+        db_status = "DEGRADED"
 
     # 2. ML Model Metadata
     model_file_exists = MODEL_PATH.exists() and MODEL_PATH.is_file()

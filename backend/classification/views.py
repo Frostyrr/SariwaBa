@@ -2,7 +2,9 @@ import base64
 import io
 import logging
 import math
+import os
 import time
+import uuid
 from django.conf import settings
 from PIL import Image
 from rest_framework import status
@@ -10,10 +12,13 @@ from rest_framework.decorators import (
     api_view,
     parser_classes,
     permission_classes,
+    throttle_classes,
 )
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+
+from authentication.throttles import ClassifyRateThrottle
 
 from ml.eye_proposals import DetectorUnavailable, propose_eye_crops
 from ml.predict import (
@@ -67,6 +72,7 @@ __all__ = [
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([ClassifyRateThrottle])
 @parser_classes([MultiPartParser, FormParser])
 def eye_proposals(request):
     upload = request.FILES.get("image")
@@ -166,6 +172,7 @@ def eye_proposals(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([ClassifyRateThrottle])
 @parser_classes([MultiPartParser, FormParser])
 def classify_fish(request):
     image_file = request.FILES.get("image")
@@ -285,6 +292,12 @@ def classify_fish(request):
     scan_id = None
 
     if request.user.is_authenticated:
+        # Replace the client-supplied filename with an unguessable one so
+        # stored scan URLs cannot be enumerated and never leak original names.
+        original_ext = os.path.splitext(image_file.name or "")[1].lower()
+        if original_ext not in {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}:
+            original_ext = ".jpg"
+        image_file.name = f"{uuid.uuid4().hex}{original_ext}"
         classification = ClassificationHistory.objects.create(
             user=request.user,
             image=image_file,
