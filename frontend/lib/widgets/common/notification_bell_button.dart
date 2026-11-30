@@ -118,10 +118,24 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
 
   @override
   Widget build(BuildContext context) {
-    final container = _tryContainer();
-    final items = container != null
-        ? container.read(appNotificationsProvider)
-        : const <AppNotification>[];
+    final hasProviderScope = _tryContainer() != null;
+    if (!hasProviderScope) {
+      return _buildBell(context, const <AppNotification>[], null);
+    }
+    return Consumer(
+      builder: (context, ref, _) {
+        final items = ref.watch(appNotificationsProvider);
+        final container = ProviderScope.containerOf(context, listen: false);
+        return _buildBell(context, items, container);
+      },
+    );
+  }
+
+  Widget _buildBell(
+    BuildContext context,
+    List<AppNotification> items,
+    ProviderContainer? container,
+  ) {
     final unreadCount = items.where((n) => !n.isRead).length;
 
     final borderColor = _isOpen || _isHovered

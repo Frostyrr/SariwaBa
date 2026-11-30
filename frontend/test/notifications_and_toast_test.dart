@@ -3,7 +3,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/controllers/auth/auth_controller.dart';
 import 'package:frontend/controllers/classification/classification_controller.dart';
-import 'package:frontend/controllers/notifications/notification_controller.dart';
 import 'package:frontend/models/auth/user_model.dart';
 import 'package:frontend/models/classification/classification_result.dart';
 import 'package:frontend/services/auth/auth_service.dart';
@@ -26,12 +25,28 @@ class _FakeGoogleSignIn extends Fake implements GoogleSignInService {
 
 class _FakeClassificationRepo extends Fake implements ClassificationService {
   @override
-  Future<List<ClassificationResult>> fetchHistory() async => [];
+  Future<List<ClassificationResult>> fetchHistory() async => [
+        ClassificationResult(
+          scanId: 42,
+          label: 'Not Fresh',
+          confidence: 0.91,
+          regionType: 'eye',
+          createdAt: DateTime.now(),
+        ),
+      ];
 }
 
 class _FakeGuestCache extends Fake implements GuestHistoryCache {
   @override
-  Future<List<ClassificationResult>> getCachedHistory() async => [];
+  Future<List<ClassificationResult>> getCachedHistory() async => [
+        ClassificationResult(
+          scanId: 42,
+          label: 'Not Fresh',
+          confidence: 0.91,
+          regionType: 'eye',
+          createdAt: DateTime.now(),
+        ),
+      ];
 }
 
 void main() {

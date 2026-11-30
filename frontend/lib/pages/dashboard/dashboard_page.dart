@@ -854,9 +854,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     );
   }
 
-  void _showTopScanToast(String message) {
-    SariwaToast.success(context, message);
-  }
 
   Future<void> _showMobileVerdictSheet({
     required dynamic result,
