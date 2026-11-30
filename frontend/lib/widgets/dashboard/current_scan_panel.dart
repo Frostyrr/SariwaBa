@@ -8,6 +8,7 @@ import '../../controllers/classification/classification_controller.dart';
 import '../../models/classification/classification_result.dart';
 import '../../services/classification/classification_service.dart';
 import '../classification/eye_zoom_modal.dart';
+import '../common/sariwa_skeleton.dart';
 import 'frosted_glass_card.dart';
 
 /// Current-scan right column (wide) / stacked panel (narrow) containing:
@@ -20,6 +21,7 @@ class CurrentScanPanel extends StatelessWidget {
   final ClassificationState state;
   final ClassificationController controller;
   final bool isWide;
+  final bool deferResultCard;
   final VoidCallback onAdjustCrop;
   final VoidCallback? onViewHistory;
 
@@ -28,6 +30,7 @@ class CurrentScanPanel extends StatelessWidget {
     required this.state,
     required this.controller,
     required this.isWide,
+    this.deferResultCard = false,
     required this.onAdjustCrop,
     this.onViewHistory,
   });
@@ -51,7 +54,7 @@ class CurrentScanPanel extends StatelessWidget {
               _buildCloseUpDetectedBanner(isGill: state.alreadyCloseUpGill),
               const SizedBox(height: 12),
             ],
-            if (state.latestResult != null) ...[
+            if (state.latestResult != null && !deferResultCard) ...[
               _buildResultCard(context, state.latestResult!),
               const SizedBox(height: 16),
             ] else if (state.errorMessage != null) ...[
@@ -68,7 +71,7 @@ class CurrentScanPanel extends StatelessWidget {
     } else if (!state.hasSelectedImage) {
       panelKey = 'idle';
       body = _buildIdleState();
-    } else if (state.latestResult != null) {
+    } else if (state.latestResult != null && !deferResultCard) {
       panelKey =
           'result_${state.latestResult!.scanId ?? state.latestResult!.label}_${state.selectedEyeProposalIndex}';
       body = _buildResultCard(context, state.latestResult!);
@@ -433,32 +436,7 @@ class CurrentScanPanel extends StatelessWidget {
   }
 
   Widget _buildDetectingEyesBanner() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: SariwaColors.brandPrimary.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: SariwaColors.brandPrimary.withValues(alpha: 0.22),
-        ),
-      ),
-      child: const Row(
-        children: [
-          CupertinoActivityIndicator(radius: 8),
-          SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Detecting Tilapia eyes...',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: SariwaColors.brandPrimary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    return const DetectingEyesSkeletonCard();
   }
 
   Widget _buildCloseUpDetectedBanner({bool isGill = false}) {

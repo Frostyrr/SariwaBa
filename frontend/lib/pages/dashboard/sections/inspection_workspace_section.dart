@@ -9,6 +9,7 @@ import '../../../controllers/classification/classification_controller.dart';
 import '../../../models/auth/user_model.dart';
 import '../../../models/classification/classification_result.dart';
 import '../../../widgets/common/notification_bell_button.dart';
+import '../../../widgets/common/sariwa_skeleton.dart';
 import '../../../widgets/common/staggered_reveal.dart';
 import '../../../widgets/common/user_avatar.dart';
 import '../../../widgets/dashboard/current_scan_panel.dart';
@@ -25,6 +26,7 @@ class InspectionWorkspaceSection extends StatelessWidget {
   final bool isGuestUser;
   final bool isDesktop;
   final bool isModalEffectivelyOpen;
+  final bool deferResultCard;
   final ClassificationState classState;
   final ClassificationController classController;
   final VoidCallback onConnectGoogle;
@@ -43,6 +45,7 @@ class InspectionWorkspaceSection extends StatelessWidget {
     required this.isGuestUser,
     required this.isDesktop,
     required this.isModalEffectivelyOpen,
+    this.deferResultCard = false,
     required this.classState,
     required this.classController,
     required this.onConnectGoogle,
@@ -184,6 +187,7 @@ class InspectionWorkspaceSection extends StatelessWidget {
                                   state: classState,
                                   controller: classController,
                                   isWide: false,
+                                  deferResultCard: deferResultCard,
                                   onAdjustCrop: onOpenCropModal,
                                   onViewHistory: onViewMore,
                                 ),
@@ -508,7 +512,9 @@ class InspectionWorkspaceSection extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          if (recent.isEmpty)
+          if (classState.isLoadingHistory && recent.isEmpty)
+            const RecentScansSkeletonList(count: 3)
+          else if (recent.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Text(

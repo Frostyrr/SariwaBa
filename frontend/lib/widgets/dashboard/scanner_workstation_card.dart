@@ -716,6 +716,10 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
       height: 76,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
+        scrollCacheExtent: const ScrollCacheExtent.pixels(360),
         itemCount: proposals.length,
         separatorBuilder: (_, _) => const SizedBox(width: 12),
         itemBuilder: (context, index) {
@@ -724,7 +728,8 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
           final isHovered = _hoveredEyeTileIndex == index;
           final checkedFresh = state.eyeProposalFreshness[index];
 
-          return StaggeredReveal(
+          return RepaintBoundary(
+            child: StaggeredReveal(
             staggerIndex: index.clamp(0, 6),
             child: Semantics(
               button: true,
@@ -782,6 +787,8 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
                             child: Image.memory(
                               proposal.bytes,
                               fit: BoxFit.cover,
+                              cacheWidth: 252,
+                              gaplessPlayback: true,
                             ),
                           ),
                           if (isSelected)
@@ -890,6 +897,7 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
                 ),
               ),
             ),
+          ),
           );
         },
       ),
@@ -1184,7 +1192,6 @@ class _CheckFreshnessButtonState extends State<_CheckFreshnessButton>
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     );
-    _syncShimmer();
   }
 
   @override
