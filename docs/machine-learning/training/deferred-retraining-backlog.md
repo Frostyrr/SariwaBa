@@ -1,7 +1,7 @@
 # Deferred ML Retraining Backlog & Implementation Tracker
 
 - **Created / Recorded Date:** 26 November 2026 (Manila time, `UTC+8`)
-- **Last Updated:** 26 November 2026
+- **Last Updated:** 1 December 2026
 - **Locked Active Baseline Checkpoints (Untouched on 2026-11-26):**
   - **Model A (Photo Checker / Supported-Input Gate):** `backend/ml/models/sariwaba_validator.pth` (`validator-f10d30ceded6`, `acceptance_threshold = 0.85`)
   - **Model B (Freshness Classifier):** `backend/ml/models/sariwaba_mobilenetv3_best.pth` (`model_b_balanced.pth`, 2-class `Fresh` / `NonFresh`)
@@ -43,7 +43,7 @@ The items below **require retraining** (because changing runtime preprocessing o
 ---
 
 ### `RT-02` — Remove `Image.draft("RGB", (512, 512))` from Training Data Loaders (Audit #4)
-- **Status:** `[ ] Deferred — Requires Retraining`
+- **Status:** `[ ] Code Prepared (2026-12-01) — Pending Retrained Checkpoint Activation` *(Removed `Image.draft()` in `shared_dataset.py` and `train_grouped.py`, verified `0.0` train/serve tensor parity; active checkpoint unchanged pending 2-day `local_collection_v3` retrain)*
 - **Locations:**
   - `backend/ml/shared_dataset.py` (`load_rgb_image`, line ~301)
   - `backend/ml/train_grouped.py` (dataset loader, line ~417)

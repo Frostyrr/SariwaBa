@@ -88,3 +88,36 @@ Collection concluded on the morning of 25 November 2026 (`24 November` skipped d
    - **Day 5 Rotten Whole (`36` photos):** Maintained **`100.0%` (`15/15`)** gated Not-Fresh accuracy while blocking `1` invalid YOLO crop at `/eye-proposals/`.
    - **Test Suite & Deployment:** `72/72` Django backend tests passed, `32/32` targeted Flutter tests passed (`0` analyzer errors), and `sariwaba_backend` Docker container was restarted.
    - **Artifacts:** `backend/ml/results/active_2026-11-25/pipeline_audit_fixes_2026-11-26.json` and refreshed `backend/ml/results/active_2026-11-25/batch2_v2_end_to_end_yolo_confusion_matrix.png`.
+
+---
+
+## Session — 1 December 2026 (Evening, Manila Time): Post-Defense Field Audit (`dec_1_2026`), Confounder & Leakage Diagnosis, and Pipeline Preparation
+
+### Trigger
+During the first thesis defense (fish purchased ~1–2 PM, held with insufficient/melted ice and ~30+ minutes unchilled before a ~3:30–4:00 PM demo), both eye and gill scans on one side returned `Not Fresh` despite the fish appearing visually fresh. A follow-up 4-region capture (`backend/datasets/dec_1_2026/`, `184` photos at `18:34–18:40`: `86` Android `Infinix X6833B` `.jpg`, `98` iPhone 13 `.HEIC` converted to `.jpg` and originals removed) was audited across Models A, B, and C.
+
+### Root Causes Identified
+1. **Cross-device divergence on the same fish (~1 minute apart):**
+   - **Left Eyes (YOLO `2.50x` -> Model A gate -> Model B):** iPhone `18/19` (`94.7%`) Fresh (`mean P(Fresh)=0.728`) vs. Android `5/24` (`20.8%`) Fresh (`mean P(Fresh)=0.438`).
+   - **Left Gills (Model A gate -> Model B):** iPhone `16/16` (`100%` raw; `14` Fresh, `2` uncertain `<0.55`) vs. Android `1/21` (`4.8%` raw; `19` Not Fresh, `2` uncertain).
+   - **Right Eyes:** Both devices predicted Not Fresh (`0/28` iPhone, `1/25` Android). **Right Gills:** Model A rejected `50%` Android (`8/16`) and `74.3%` iPhone (`26/35`, `17 UNSUPPORTED_IMAGE`) due to large metal fork tines dominating portrait frames.
+   - **Model C (YOLO) healthy:** Proposed valid Model A–accepted eye crops on `96/96` (`100%`) of `dec_1_2026` eye shots despite cluttered table backgrounds.
+2. **Grad-CAM & perturbation proof of shortcut learning (Model B):**
+   - **Eyes:** Zoomed crops showed visually clear, glossy corneas on both sides. Grad-CAM attended to the pupil/cornea when predicting `Fresh`, but shifted off the eye onto darker/warmer cheek skin and background edges when predicting `Not Fresh`. Brightening Right Eye crops by `1.6x` flipped `P(Fresh)` from `0.287 -> 0.758` (iPhone) and `0.421 -> 0.696` (Android). Display P3 -> sRGB conversion (`RT-03`) moved `P(Fresh)` by only `0.00–0.08`, ruling out ICC profile mismatch as the primary cause.
+   - **Gills:** Grad-CAM revealed iPhone Left Gill's `Fresh` predictions were driven by a bright white/yellow plate & fork reflection at the top-right corner (cropping off the top 30% collapsed `P(Fresh)` from `0.690 -> 0.234`). Meanwhile, `local_collection` training gills carried a severe **fingers (`Day 1 Fresh`) vs. metal knife (`Day 3 NonFresh`) confounder**, and `dec_1_2026` gills were genuinely duller/darker and deeply shadowed inside a fork-pried operculum after 4–5+ hours in melted ice/ambient air.
+3. **Public-dataset perceptual leakage & local validation gap:**
+   - A 64-bit `dHash` audit of `balanced_2026-11-23/model_b_manifest.csv` found `15.4%` exact (`d=0`) and `24.9%` near-exact (`d<=4`, `65` cross-source) overlap between `test` and `train` (and `29.0%` between `val` and `train`) across `Tilapia_Dataset1`, `Tilapia_Dataset2`, and `tilapia_orig`.
+   - Zero local phone photos existed in Model B `val`/`test`, and no unseen local gill cohort had previously been evaluated.
+
+### Pipeline Upgrades & Zero-New-Data Candidate Benchmark (Active Checkpoints Kept Unchanged)
+- **Code upgrades prepared (backward-compatible, `56/56` Django `classification` tests passed):**
+  - `RT-02` code fix in `backend/ml/shared_dataset.py` and `backend/ml/train_grouped.py` (removed `Image.draft("RGB", (512, 512))`; verified `0.0` max tensor difference vs. runtime `predict.py`, down from `0.03425`). Added `--train-cache-max-dim 640` (EXIF-normalized `LANCZOS` RAM cache for fast CPU training) and color-preserving `--aug-profile robust`.
+  - Upgraded `backend/ml/prepare_freshness_manifest.py` with cross-split perceptual `dHash` deduplication (`--perceptual-dedup 6`, removing `908` cross-split near-duplicates), `--include-balanced-local`, and plug-and-play per-specimen batch routing (`--local-specimen-batch`).
+- **Zero-new-data candidate benchmark (`dec01_dedup_robust/model_b_candidate.pth`, NOT promoted):**
+  - Leak-free 390 test accuracy: `94.36%` (`val = 95.41%`, Epoch 2).
+  - Unseen Batch 2 (`local_collection_v2`, `187` whole): dropped to `85.16%` raw / `86.36%` confident (vs. active `93.96%` / `94.29%`), confirming that (a) over-aggressive saturation/autocontrast jitter washes out real freshness color cues (subsequently toned down in `--aug-profile robust`), and (b) new confounder-free local fish data is required to fix gill generalization.
+- **YOLO `padded_crop` ablation (`2.50x` vs. `2.25x`) on active Model B:**
+  - Tightening `padded_crop` from `2.50x` to `2.25x` lifted unseen Batch 2 accuracy from `93.96%` raw / `94.29%` confident (`165/175`) to **`97.80%` raw (`178/182`) / `100.00%` confident (`170/170`)**, and raised `dec_1_2026` Android Left Eye Fresh agreement from `20.8%` (`5/24`) to **`79.2%` (`19/24`)** while iPhone Left Eye reached **`100.0%` (`19/19`)**.
+
+### Next Planned Step (IT 109 Defense Preparation)
+Collect a clean 2-day, 4-fish mini-batch (`backend/datasets/local_collection_v3/fish_1..fish_4`, ~24–40h ambient spoilage, both Android + iPhone, indoor + bright lighting, gloved fingers + clean utensil in *both* Fresh and Not Fresh classes, holding out `fish_3` for `val` and `fish_4` as 100% unseen local eye+gill `test`), retrain Model B, re-verify Grad-CAM and `2.25x` crop padding, and update `docs/machine-learning/` and `docs/it-109/` final records once the new checkpoint is promoted.

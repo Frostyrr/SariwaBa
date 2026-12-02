@@ -18,3 +18,5 @@ codex\
 # datasets
 /backend/datasets/local_collection/
 /backend/datasets/local_collection_v2/
+/backend/datasets/local_collection_v3/
+/backend/datasets/dec_1_2026/
