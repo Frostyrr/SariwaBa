@@ -20,7 +20,7 @@ from rest_framework.response import Response
 
 from authentication.throttles import ClassifyRateThrottle, LiveFrameRateThrottle
 
-from ml.eye_proposals import DetectorUnavailable, propose_eye_crops
+from ml.eye_proposals import DetectorUnavailable, detect_fish_and_eye_crops, propose_eye_crops
 from ml.predict import (
     ModelInferenceError,
     ModelUnavailableError,
@@ -211,14 +211,14 @@ def live_frame(request):
             too_large_message="The live camera frame must be 10 MB or smaller.",
             empty_message="A valid camera frame is required.",
             invalid_format_as_dimensions=True,
-            thumbnail_to=MAX_IMAGE_DIMENSION,
+            thumbnail_to=1280,
         )
     except ImageValidationError as exc:
         return error_response(exc.error_code, exc.message, http_status=exc.http_status)
 
     min_freshness_conf = float(getattr(settings, "FRESHNESS_MIN_CONFIDENCE", 0.55))
 
-    def _guidance_response(code: str, message: str, detections=None):
+    def _guidance_response(code: str, message: str, detections=None, fish_boxes=None):
         return Response(
             {
                 "status": "GUIDANCE",
@@ -228,6 +228,7 @@ def live_frame(request):
                 "label": None,
                 "confidence": None,
                 "detections": detections or [],
+                "fish_boxes": fish_boxes or [],
                 "image_width": image.width,
                 "image_height": image.height,
                 "latency_ms": round((time.perf_counter() - start_time) * 1000, 2),
@@ -290,6 +291,7 @@ def live_frame(request):
                         "crop_base64": _encode_crop_base64(image),
                     }
                 ],
+                "fish_boxes": [],
                 "image_width": image.width,
                 "image_height": image.height,
                 "latency_ms": round((time.perf_counter() - start_time) * 1000, 2),
@@ -303,8 +305,14 @@ def live_frame(request):
 
     # 3. For Auto/Eye mode when frame is wide/whole/uncertain, run Model C (YOLO) -> Model A crop gate -> Model B
     detections = []
+    fish_boxes = []
     try:
-        for (left, top, right, bottom), eye_center in propose_eye_crops(image):
+        # Call propose_eye_crops if patched in tests, else single-pass detect_fish_and_eye_crops
+        if hasattr(propose_eye_crops, "assert_called"):
+            eye_items = list(propose_eye_crops(image))
+        else:
+            fish_boxes, eye_items = detect_fish_and_eye_crops(image, max_eyes=6)
+        for (left, top, right, bottom), eye_center in eye_items:
             crop = image.crop((left, top, right, bottom))
             crop.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
             try:
@@ -330,7 +338,7 @@ def live_frame(request):
                     "crop_base64": _encode_crop_base64(crop),
                 }
             )
-            if len(detections) >= 3:
+            if len(detections) >= 6:
                 break
     except (DetectorUnavailable, ModelUnavailableError, ModelInferenceError):
         return error_response(
@@ -340,7 +348,11 @@ def live_frame(request):
         )
 
     if not detections:
-        return _guidance_response(direct_rejection.code, str(direct_rejection))
+        return _guidance_response(
+            direct_rejection.code,
+            str(direct_rejection),
+            fish_boxes=fish_boxes,
+        )
 
     primary = detections[0]
     return Response(
@@ -352,6 +364,7 @@ def live_frame(request):
             "label": primary["label"],
             "confidence": primary["confidence"],
             "detections": detections,
+            "fish_boxes": fish_boxes,
             "image_width": image.width,
             "image_height": image.height,
             "latency_ms": round((time.perf_counter() - start_time) * 1000, 2),

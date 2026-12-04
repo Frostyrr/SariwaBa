@@ -20,6 +20,7 @@ import '../../constants/config/app_breakpoints.dart';
 import '../../constants/config/platform_env.dart';
 import '../../constants/theme/app_colors.dart';
 import '../../constants/theme/app_typography.dart';
+import '../../widgets/classification/live_camera_scanner.dart';
 import '../../widgets/classification/roi_cropper_widget.dart';
 import '../../widgets/common/media_permission_gate.dart';
 import '../../widgets/common/sariwa_scrollbar.dart';
@@ -45,6 +46,10 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   final ScrollController _historyScrollController = ScrollController();
   final ScrollController _settingsScrollController = ScrollController();
   final ScrollController _secondaryScrollController = ScrollController();
+  final PageController _mobileCameraPageController = PageController(
+    initialPage: 1,
+  );
+  bool _isLiveCameraPageActive = false;
   String _activeNav = 'Inspection'; // 'Inspection', 'History', 'Settings', 'Admin'
   int _slideDirection = 1; // +1 = slide in from right, -1 = slide in from left
   bool _isPushTransition = false; // true = full iOS Settings push/pop slide
@@ -146,6 +151,113 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       return true;
     }
     return MediaPermissionGate.ensureAllowed(context, source: source);
+  }
+
+  Future<void> _openMobileLiveCameraPage() async {
+    final allowed = await _checkMobileMediaPermission(ImageSource.camera);
+    if (!mounted || !allowed) return;
+    HapticFeedback.mediumImpact();
+    if (_mobileCameraPageController.hasClients) {
+      await _mobileCameraPageController.animateToPage(
+        0,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    } else if (!_isLiveCameraPageActive) {
+      setState(() => _isLiveCameraPageActive = true);
+    }
+  }
+
+  Future<void> _closeMobileLiveCameraPage() async {
+    if (_mobileCameraPageController.hasClients) {
+      await _mobileCameraPageController.animateToPage(
+        1,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    if (mounted && _isLiveCameraPageActive) {
+      setState(() => _isLiveCameraPageActive = false);
+    }
+  }
+
+  void _handleFullScreenLiveSnapshot(
+    Uint8List cropBytes,
+    String regionType,
+    ClassificationState classState,
+    ClassificationController classController,
+  ) {
+    _closeMobileLiveCameraPage();
+    _navigateTo('Inspection');
+    final region = regionType == 'gill'
+        ? AnatomicalRegion.gill
+        : (regionType == 'eye'
+            ? AnatomicalRegion.eye
+            : (classState.selectedRegion ?? AnatomicalRegion.auto));
+    classController.selectRegion(region);
+    classController.setSelectedImage(
+      bytes: cropBytes,
+      filename: 'live_scan.jpg',
+      skipEyeDetection: true,
+    );
+    classController.classify();
+  }
+
+  Widget _buildMobileLiveCameraPage(
+    ClassificationState classState,
+    ClassificationController classController,
+  ) {
+    if (!_isLiveCameraPageActive) {
+      return const ColoredBox(
+        color: Color(0xFF07131A),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                CupertinoIcons.viewfinder,
+                size: 40,
+                color: Color(0xFF38BDF8),
+              ),
+              SizedBox(height: 12),
+              Text(
+                'Live YOLO Scanner',
+                style: TextStyle(
+                  fontFamily: 'Geist',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+              SizedBox(height: 4),
+              Text(
+                'Multi-fish real-time freshness HUD',
+                style: TextStyle(
+                  fontFamily: 'Geist',
+                  fontSize: 12.5,
+                  color: Colors.white60,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return ColoredBox(
+      color: const Color(0xFF07131A),
+      child: LiveCameraScanner(
+        fullScreen: true,
+        selectedRegion: classState.selectedRegion ?? AnatomicalRegion.auto,
+        onRegionChanged: classController.selectRegion,
+        onScanLocked: (bytes, regionType) => _handleFullScreenLiveSnapshot(
+          bytes,
+          regionType,
+          classState,
+          classController,
+        ),
+        onClose: _closeMobileLiveCameraPage,
+      ),
+    );
   }
 
   @override
@@ -285,6 +397,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     _historyScrollController.dispose();
     _settingsScrollController.dispose();
     _secondaryScrollController.dispose();
+    _mobileCameraPageController.dispose();
     super.dispose();
   }
 
@@ -379,34 +492,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         classState.hasSelectedImage &&
         !classState.isClassifying;
     final shouldInterceptBack =
-        isMobileViewport && (isSubPage || isOtherTab || canClearSelectedPhoto);
+        isMobileViewport &&
+        (_isLiveCameraPageActive ||
+            isSubPage ||
+            isOtherTab ||
+            canClearSelectedPhoto);
 
-    return PopScope(
-      canPop: !shouldInterceptBack,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        if (isSubPage) {
-          _navigateTo('Settings');
-        } else if (isOtherTab) {
-          _navigateTo('Inspection');
-        } else if (canClearSelectedPhoto) {
-          classController.clearSelection();
-          SariwaToast.info(
-            context,
-            'Photo cleared. Press back again to exit.',
-            duration: const Duration(seconds: 2),
-          );
-        }
-      },
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
-      child: DashboardLightTheme(
-        child: DefaultTextStyle.merge(
-          style: const TextStyle(
-            fontFamily: 'Geist',
-            letterSpacing: AppTypography.defaultLetterSpacing,
-          ),
-          child: Scaffold(
+    final dashboardScaffold = Scaffold(
             backgroundColor: const Color(0xFFF5F5F7),
             extendBody: isMobileViewport,
             bottomNavigationBar: isMobileViewport
@@ -479,6 +571,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       onRequestPermission: (isNativeMobileDevice || isMobile)
                           ? _checkMobileMediaPermission
                           : null,
+                      onOpenFullScreenLiveCamera:
+                          isMobile ? _openMobileLiveCameraPage : null,
                     ),
                   );
                 } else if (coreTabIndex == 1) {
@@ -749,10 +843,59 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 );
               },
             ),
+          );
+
+    return PopScope(
+      canPop: !shouldInterceptBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_isLiveCameraPageActive) {
+          _closeMobileLiveCameraPage();
+        } else if (isSubPage) {
+          _navigateTo('Settings');
+        } else if (isOtherTab) {
+          _navigateTo('Inspection');
+        } else if (canClearSelectedPhoto) {
+          classController.clearSelection();
+          SariwaToast.info(
+            context,
+            'Photo cleared. Press back again to exit.',
+            duration: const Duration(seconds: 2),
+          );
+        }
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: (isMobileViewport && _isLiveCameraPageActive)
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
+        child: DashboardLightTheme(
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(
+              fontFamily: 'Geist',
+              letterSpacing: AppTypography.defaultLetterSpacing,
+            ),
+            child: isMobileViewport
+                ? PageView(
+                    key: const Key('mobile_camera_pager'),
+                    controller: _mobileCameraPageController,
+                    physics: (isSubPage || _isCropModalOpen)
+                        ? const NeverScrollableScrollPhysics()
+                        : const ClampingScrollPhysics(),
+                    onPageChanged: (index) {
+                      final active = index == 0;
+                      if (active != _isLiveCameraPageActive) {
+                        setState(() => _isLiveCameraPageActive = active);
+                      }
+                    },
+                    children: [
+                      _buildMobileLiveCameraPage(classState, classController),
+                      dashboardScaffold,
+                    ],
+                  )
+                : dashboardScaffold,
           ),
         ),
       ),
-    ),
     );
   }
 

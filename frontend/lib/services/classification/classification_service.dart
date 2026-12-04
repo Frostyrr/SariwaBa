@@ -181,6 +181,7 @@ class LiveFrameResult {
   final String? label;
   final double? confidence;
   final List<LiveFrameDetection> detections;
+  final List<Rect> fishBoxes;
   final double latencyMs;
 
   const LiveFrameResult({
@@ -191,6 +192,7 @@ class LiveFrameResult {
     this.label,
     this.confidence,
     this.detections = const [],
+    this.fishBoxes = const [],
     this.latencyMs = 0,
   });
 
@@ -589,6 +591,20 @@ class ClassificationServiceImpl
         );
       }
 
+      final rawFishBoxes = data['fish_boxes'] as List<dynamic>? ?? const [];
+      final fishBoxes = <Rect>[];
+      for (final fb in rawFishBoxes) {
+        if (fb is! List || fb.length != 4) continue;
+        fishBoxes.add(
+          Rect.fromLTRB(
+            (fb[0] as num).toDouble().clamp(0.0, 1.0),
+            (fb[1] as num).toDouble().clamp(0.0, 1.0),
+            (fb[2] as num).toDouble().clamp(0.0, 1.0),
+            (fb[3] as num).toDouble().clamp(0.0, 1.0),
+          ),
+        );
+      }
+
       return LiveFrameResult(
         status: (data['status'] ?? 'GUIDANCE').toString(),
         guidanceCode: data['guidance_code']?.toString(),
@@ -597,6 +613,7 @@ class ClassificationServiceImpl
         label: data['label']?.toString(),
         confidence: (data['confidence'] as num?)?.toDouble(),
         detections: detections,
+        fishBoxes: fishBoxes,
         latencyMs: (data['latency_ms'] as num?)?.toDouble() ?? 0.0,
       );
     } on DioException catch (e) {

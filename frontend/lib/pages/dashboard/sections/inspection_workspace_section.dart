@@ -38,6 +38,7 @@ class InspectionWorkspaceSection extends StatelessWidget {
   final VoidCallback? onOpenGuide;
   final ScrollController? scrollController;
   final Future<bool> Function(ImageSource source)? onRequestPermission;
+  final VoidCallback? onOpenFullScreenLiveCamera;
 
   const InspectionWorkspaceSection({
     super.key,
@@ -57,6 +58,7 @@ class InspectionWorkspaceSection extends StatelessWidget {
     this.onOpenGuide,
     this.scrollController,
     this.onRequestPermission,
+    this.onOpenFullScreenLiveCamera,
   });
 
   static const Color _inkPrimary = Color(0xFF111111);
@@ -126,6 +128,8 @@ class InspectionWorkspaceSection extends StatelessWidget {
                                     isCropModalOpen: isModalEffectivelyOpen,
                                     onOpenCropModal: onOpenCropModal,
                                     onRequestPermission: onRequestPermission,
+                                    onOpenFullScreenLiveCamera:
+                                        onOpenFullScreenLiveCamera,
                                   ),
                                 ),
                               ),
@@ -177,6 +181,8 @@ class InspectionWorkspaceSection extends StatelessWidget {
                                 isCropModalOpen: isModalEffectivelyOpen,
                                 onOpenCropModal: onOpenCropModal,
                                 onRequestPermission: onRequestPermission,
+                                onOpenFullScreenLiveCamera:
+                                    onOpenFullScreenLiveCamera,
                               ),
                             ),
                             const SizedBox(height: 16),

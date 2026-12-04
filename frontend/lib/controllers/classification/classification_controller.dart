@@ -691,7 +691,11 @@ class ClassificationController extends StateNotifier<ClassificationState> {
   }
 
   /// Validate and set selected image bytes (usable by both ImagePicker and tests)
-  void setSelectedImage({required Uint8List bytes, required String filename}) {
+  void setSelectedImage({
+    required Uint8List bytes,
+    required String filename,
+    bool skipEyeDetection = false,
+  }) {
     if (bytes.isEmpty) {
       state = state.copyWith(
         isUploadingImage: false,
@@ -748,7 +752,7 @@ class ClassificationController extends StateNotifier<ClassificationState> {
       clearResult: true,
     );
 
-    if (canFindEyes && effectiveRegion != AnatomicalRegion.gill) {
+    if (!skipEyeDetection && canFindEyes && effectiveRegion != AnatomicalRegion.gill) {
       detectEyesForCurrentImage();
     }
   }
