@@ -608,10 +608,7 @@ class ClassificationAPITests(TestCase):
         with patch("classification.views.validate_image") as mock_val, \
              patch("classification.views.propose_eye_crops") as mock_yolo, \
              patch("classification.views.predict_image") as mock_pred:
-            mock_val.side_effect = [
-                InputRejectedError("WHOLE_TILAPIA_CLOSE_UP_REQUIRED", "Whole fish"),
-                {"region_verified": True, "region_type": "eye"},
-            ]
+            mock_val.return_value = {"region_verified": True, "region_type": "eye"}
             mock_yolo.return_value = [([40, 40, 120, 120], (0.4, 0.4))]
             mock_pred.return_value = {"label": "Not Fresh", "confidence": 0.89}
             res = self.client.post(

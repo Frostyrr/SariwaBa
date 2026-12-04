@@ -41,7 +41,8 @@ def _eye_inside_fish(eye_box, fish_boxes, margin_ratio=0.12):
     return False
 
 
-def propose_eye_crops(image):
+def detect_fish_and_eye_crops(image, max_eyes=8):
+    """Return (normalized_fish_boxes, eye_crop_list) in a single YOLO pass."""
     override = os.environ.get("EYE_DETECTOR_CHECKPOINT")
     checkpoint = Path(override) if override else DEFAULT_CHECKPOINT
     if not checkpoint.is_file():
@@ -52,7 +53,7 @@ def propose_eye_crops(image):
             model = _load_detector(str(checkpoint.resolve()))
             result = model.predict(
                 image, device=str(DEVICE), imgsz=640, conf=0.25, classes=[0, 1],
-                max_det=16, verbose=False,
+                max_det=24, verbose=False,
             )[0]
             xyxy_list = result.boxes.xyxy.tolist()
             cls_list = result.boxes.cls.tolist() if result.boxes.cls is not None else [1] * len(xyxy_list)
@@ -64,6 +65,17 @@ def propose_eye_crops(image):
         coords for coords, cls_id in zip(xyxy_list, cls_list)
         if int(cls_id) == 0 and all(math.isfinite(v) for v in coords)
     ]
+    fish_boxes_norm = [
+        [
+            max(0.0, min(1.0, fl / image.width)),
+            max(0.0, min(1.0, ft / image.height)),
+            max(0.0, min(1.0, fr / image.width)),
+            max(0.0, min(1.0, fb / image.height)),
+        ]
+        for fl, ft, fr, fb in fish_boxes
+        if 0 <= fl < fr <= image.width and 0 <= ft < fb <= image.height
+    ]
+
     eye_candidates = []
     for coords, cls_id, conf in zip(xyxy_list, cls_list, conf_list):
         if int(cls_id) != 1:
@@ -84,9 +96,20 @@ def propose_eye_crops(image):
     if any(in_fish for in_fish, _conf, _coords in eye_candidates):
         eye_candidates = [item for item in eye_candidates if item[0]]
 
-    for _in_fish, _conf, coordinates in eye_candidates[:8]:
+    crops = []
+    for _in_fish, _conf, coordinates in eye_candidates[:max_eyes]:
         left, top, right, bottom = coordinates
-        yield padded_crop(coordinates, *image.size), (
-            (left + right) / (2 * image.width),
-            (top + bottom) / (2 * image.height),
-        )
+        crops.append((
+            padded_crop(coordinates, *image.size),
+            (
+                (left + right) / (2 * image.width),
+                (top + bottom) / (2 * image.height),
+            ),
+        ))
+    return fish_boxes_norm, crops
+
+
+def propose_eye_crops(image):
+    _, crops = detect_fish_and_eye_crops(image, max_eyes=8)
+    for item in crops:
+        yield item

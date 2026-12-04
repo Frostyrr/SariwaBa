@@ -29,7 +29,7 @@ class LockedLiveScan {
 }
 
 /// Pure temporal smoother requiring [requiredStreak] consecutive agreeing frames
-/// above [minConfidence] before locking a live freshness verdict.
+/// above [minConfidence] before marking a live freshness verdict as verified.
 class LiveStabilityTracker {
   final int requiredStreak;
   final double minConfidence;
@@ -47,6 +47,7 @@ class LiveStabilityTracker {
 
   int get streak => _streak;
   String? get activeLabel => _lastLabel;
+  bool get isVerified => _streak >= requiredStreak && _bestCropBytes != null;
 
   void reset() {
     _lastLabel = null;
@@ -97,20 +98,26 @@ class LiveStabilityTracker {
   }
 }
 
-/// Live camera preview widget with throttled YOLO + Model A + Model B polling,
-/// bounding-box overlay, torch toggle, and 3-frame stability lock.
+/// Continuous real-time multi-fish YOLO detection + freshness classification HUD.
+/// Stays live while panning across one or multiple tilapia, and saves to Scan
+/// History only when the user taps "Save Snapshot".
 class LiveCameraScanner extends ConsumerStatefulWidget {
   final AnatomicalRegion selectedRegion;
   final ValueChanged<AnatomicalRegion> onRegionChanged;
   final void Function(Uint8List cropBytes, String regionType) onScanLocked;
+  final void Function(Uint8List fullFrameBytes, String regionType)?
+      onRawCaptureFallback;
   final VoidCallback onClose;
+  final bool fullScreen;
 
   const LiveCameraScanner({
     super.key,
     required this.selectedRegion,
     required this.onRegionChanged,
     required this.onScanLocked,
+    this.onRawCaptureFallback,
     required this.onClose,
+    this.fullScreen = false,
   });
 
   @override
@@ -124,7 +131,7 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
   String? _initError;
   bool _torchOn = false;
   bool _inFlight = false;
-  bool _isLocked = false;
+  bool _isSaving = false;
   Timer? _pollTimer;
 
   final LiveStabilityTracker _tracker = LiveStabilityTracker(
@@ -132,9 +139,12 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
     minConfidence: 0.60,
   );
   LiveFrameResult? _latestResult;
-  String _statusMessage = 'Point camera at a Tilapia eye or exposed gill...';
+  LockedLiveScan? _verifiedSnapshot;
+  LockedLiveScan? _lastGoodCrop;
+  DateTime? _lastGoodCropAt;
+  String _statusMessage = 'Point camera at Tilapia eye(s) or exposed gill...';
 
-  static const Duration _pollInterval = Duration(milliseconds: 1200);
+  static const Duration _pollInterval = Duration(milliseconds: 750);
 
   @override
   void initState() {
@@ -148,6 +158,9 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selectedRegion != widget.selectedRegion) {
       _tracker.reset();
+      _verifiedSnapshot = null;
+      _lastGoodCrop = null;
+      _lastGoodCropAt = null;
       if (mounted) {
         setState(() {
           _latestResult = null;
@@ -164,7 +177,7 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
       _stopPolling();
-    } else if (state == AppLifecycleState.resumed && !_isLocked) {
+    } else if (state == AppLifecycleState.resumed && !_isSaving) {
       _startPolling();
     }
   }
@@ -180,11 +193,11 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
   String _defaultPromptForRegion(AnatomicalRegion region) {
     switch (region) {
       case AnatomicalRegion.eye:
-        return 'Point at the Tilapia eye or whole fish...';
+        return 'Point at one or more Tilapia eyes...';
       case AnatomicalRegion.gill:
-        return 'Hold steady with exposed gill centered in the frame...';
+        return 'Center the exposed gill inside the frame...';
       case AnatomicalRegion.auto:
-        return 'Point camera at a Tilapia eye or exposed gill...';
+        return 'Point camera at Tilapia eye(s) or exposed gill...';
     }
   }
 
@@ -212,7 +225,7 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
 
       final controller = CameraController(
         preferred,
-        kIsWeb ? ResolutionPreset.medium : ResolutionPreset.high,
+        ResolutionPreset.medium,
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.jpeg,
       );
@@ -271,15 +284,13 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
     try {
       await controller.setFlashMode(next ? FlashMode.torch : FlashMode.off);
       if (mounted) setState(() => _torchOn = next);
-    } catch (_) {
-      // Device has no torch support
-    }
+    } catch (_) {}
   }
 
   Future<void> _sampleFrame() async {
     final controller = _cameraController;
     if (_inFlight ||
-        _isLocked ||
+        _isSaving ||
         !mounted ||
         controller == null ||
         !controller.value.isInitialized ||
@@ -295,57 +306,107 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
     try {
       final shot = await controller.takePicture();
       final bytes = await shot.readAsBytes();
-      if (!mounted || _isLocked) return;
+      if (!mounted || _isSaving) return;
 
       final result = await liveService.analyzeLiveFrame(
         bytes: bytes,
         filename: 'live_frame.jpg',
         regionType: widget.selectedRegion.apiValue,
       );
-      if (!mounted || _isLocked) return;
+      if (!mounted || _isSaving) return;
 
+      final wasVerified = _tracker.isVerified;
       final locked = _tracker.record(result);
       if (locked != null) {
-        _lockAndHandOff(locked.cropBytes, locked.regionType);
-        return;
+        _verifiedSnapshot = locked;
+        if (!wasVerified) {
+          HapticFeedback.lightImpact();
+        }
+      } else if (!result.isClassified) {
+        _verifiedSnapshot = null;
+      }
+
+      if (result.isClassified && result.primaryDetection != null) {
+        final primary = result.primaryDetection!;
+        _lastGoodCrop = LockedLiveScan(
+          label: primary.label,
+          confidence: primary.confidence,
+          regionType: result.regionType ?? primary.regionType,
+          cropBytes: primary.cropBytes,
+        );
+        _lastGoodCropAt = DateTime.now();
       }
 
       setState(() {
         _latestResult = result;
-        if (result.isClassified && _tracker.streak > 0) {
-          final pct = ((result.confidence ?? 0) * 100).toStringAsFixed(0);
-          _statusMessage =
-              '${result.label} ($pct%) — Hold steady (${_tracker.streak}/${_tracker.requiredStreak})';
-        } else {
-          _statusMessage = result.guidanceMessage ??
-              _defaultPromptForRegion(widget.selectedRegion);
-        }
+        _statusMessage = _buildHudStatus(result);
       });
     } catch (_) {
-      // Ignore transient capture errors during live preview
+      // Ignore transient capture glitches during live preview
     } finally {
       _inFlight = false;
     }
   }
 
-  Future<void> _manualCaptureNow() async {
+  String _buildHudStatus(LiveFrameResult result) {
+    if (!result.isClassified) {
+      if (result.fishBoxes.isNotEmpty) {
+        return 'Move slightly closer to the eye';
+      }
+      return result.guidanceMessage ??
+          _defaultPromptForRegion(widget.selectedRegion);
+    }
+
+    final dets = result.detections;
+    if (dets.length > 1) {
+      final freshCnt = dets.where((d) => d.isFresh).length;
+      final nfCnt = dets.length - freshCnt;
+      if (nfCnt == 0) return '$freshCnt Fresh';
+      if (freshCnt == 0) return '$nfCnt Not Fresh';
+      return '$freshCnt Fresh · $nfCnt Not Fresh';
+    }
+
+    final pct = ((result.confidence ?? 0) * 100).toStringAsFixed(0);
+    return '${result.label} · $pct%';
+  }
+
+  Future<void> _saveSnapshotNow() async {
     final controller = _cameraController;
-    if (_isLocked ||
+    if (_isSaving ||
         controller == null ||
         !controller.value.isInitialized ||
         controller.value.isTakingPicture) {
       return;
     }
 
+    setState(() => _isSaving = true);
     _stopPolling();
     HapticFeedback.mediumImpact();
 
-    // If we already have a classified detection on screen, lock its clean crop immediately
+    // Prefer the highest-confidence verified crop already validated by Model A
+    final best = _verifiedSnapshot;
+    if (best != null) {
+      widget.onScanLocked(best.cropBytes, best.regionType);
+      return;
+    }
+
     final existing = _latestResult?.primaryDetection;
     if (_latestResult?.isClassified == true && existing != null) {
-      _lockAndHandOff(
+      widget.onScanLocked(
         existing.cropBytes,
         _latestResult!.regionType ?? existing.regionType,
+      );
+      return;
+    }
+
+    // Also reuse a recent (< 3s) good eye crop if 1 transient frame flickered while tapping
+    if (_lastGoodCrop != null &&
+        _lastGoodCropAt != null &&
+        DateTime.now().difference(_lastGoodCropAt!) <=
+            const Duration(seconds: 3)) {
+      widget.onScanLocked(
+        _lastGoodCrop!.cropBytes,
+        _lastGoodCrop!.regionType,
       );
       return;
     }
@@ -354,35 +415,40 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
       final shot = await controller.takePicture();
       final bytes = await shot.readAsBytes();
       if (!mounted) return;
-      _lockAndHandOff(bytes, widget.selectedRegion.apiValue);
+      final fallback = widget.onRawCaptureFallback ?? widget.onScanLocked;
+      fallback(bytes, widget.selectedRegion.apiValue);
     } catch (_) {
-      if (mounted && !_isLocked) _startPolling();
+      if (mounted) {
+        setState(() => _isSaving = false);
+        _startPolling();
+      }
     }
-  }
-
-  void _lockAndHandOff(Uint8List bytes, String regionType) {
-    if (_isLocked) return;
-    _isLocked = true;
-    _stopPolling();
-    HapticFeedback.heavyImpact();
-    widget.onScanLocked(bytes, regionType);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF0A1922),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: SariwaColors.brandPrimary.withValues(alpha: 0.35),
-          width: 1.5,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: AspectRatio(
-        aspectRatio: kIsWeb ? 4 / 3 : 3 / 4,
+    if (widget.fullScreen) {
+      return Material(
+        color: const Color(0xFF07131A),
         child: _buildBody(context),
+      );
+    }
+    return Material(
+      type: MaterialType.transparency,
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFF0A1922),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: SariwaColors.brandPrimary.withValues(alpha: 0.35),
+            width: 1.5,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: AspectRatio(
+          aspectRatio: kIsWeb ? 4 / 3 : 3 / 4,
+          child: _buildBody(context),
+        ),
       ),
     );
   }
@@ -393,11 +459,11 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(color: Colors.white),
+            CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
             SizedBox(height: 12),
             Text(
-              'Starting live camera...',
-              style: TextStyle(color: Colors.white70, fontSize: 13),
+              'Starting camera...',
+              style: TextStyle(color: Colors.white70, fontSize: 13.5),
             ),
           ],
         ),
@@ -414,19 +480,19 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
               const Icon(
                 CupertinoIcons.videocam_circle,
                 color: Colors.white54,
-                size: 42,
+                size: 46,
               ),
               const SizedBox(height: 12),
               Text(
                 _initError ?? 'Camera unavailable.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 13.5),
+                style: const TextStyle(color: Colors.white, fontSize: 14),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               ElevatedButton.icon(
                 onPressed: widget.onClose,
                 icon: const Icon(CupertinoIcons.photo, size: 16),
-                label: const Text('Switch to Photo Upload'),
+                label: const Text('Back to Photo Upload'),
               ),
             ],
           ),
@@ -435,12 +501,14 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
     }
 
     final detections = _latestResult?.detections ?? const <LiveFrameDetection>[];
-    final streak = _tracker.streak;
+    final fishBoxes = _latestResult?.fishBoxes ?? const <Rect>[];
+    final hasLiveVerdict = _latestResult?.isClassified == true;
+    final primaryIsFresh = _latestResult?.isFresh == true;
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        // 1. Live camera preview
+        // 1. Edge-to-edge live camera preview
         FittedBox(
           fit: BoxFit.cover,
           child: SizedBox(
@@ -450,133 +518,268 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
           ),
         ),
 
-        // 2. Centered 1:1 framing guide + live YOLO detection boxes
+        // 2. Real-time bounding boxes + center framing brackets
         IgnorePointer(
           child: CustomPaint(
-            painter: _LiveOverlayPainter(
+            painter: _LiveYoloOverlayPainter(
               detections: detections,
+              fishBoxes: fishBoxes,
               showCenterGuide: widget.selectedRegion == AnatomicalRegion.gill ||
-                  detections.isEmpty,
+                  (detections.isEmpty && fishBoxes.isEmpty),
             ),
           ),
         ),
 
-        // 3. Top controls: Region pills + Torch + Close
+        // 3. Subtle top gradient scrim + minimal top bar (Live, Torch, Close)
         Positioned(
-          top: 12,
-          left: 12,
-          right: 12,
-          child: Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final region in AnatomicalRegion.values)
-                      _RegionOverlayChip(
-                        label: region == AnatomicalRegion.gill
-                            ? 'Gill'
-                            : (region == AnatomicalRegion.eye ? 'Eye' : 'Auto'),
-                        selected: widget.selectedRegion == region,
-                        onTap: () => widget.onRegionChanged(region),
-                      ),
-                  ],
-                ),
-              ),
-              if (!kIsWeb) ...[
-                const SizedBox(width: 8),
-                _CircleIconOverlayButton(
-                  icon: _torchOn
-                      ? CupertinoIcons.bolt_fill
-                      : CupertinoIcons.bolt_slash,
-                  tooltip: _torchOn ? 'Turn off light' : 'Turn on gill light',
-                  active: _torchOn,
-                  onTap: _toggleTorch,
-                ),
-              ],
-              const SizedBox(width: 8),
-              _CircleIconOverlayButton(
-                icon: CupertinoIcons.xmark,
-                tooltip: 'Close Live Scan',
-                onTap: widget.onClose,
-              ),
-            ],
-          ),
-        ),
-
-        // 4. Bottom status pill, 3-frame stability progress bar, and manual shutter
-        Positioned(
-          left: 12,
-          right: 12,
-          bottom: 12,
+          top: 0,
+          left: 0,
+          right: 0,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.72),
-              borderRadius: BorderRadius.circular(14),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.48),
+                  Colors.transparent,
+                ],
+              ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _statusMessage,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    for (int i = 0; i < _tracker.requiredStreak; i++)
-                      Expanded(
-                        child: Container(
-                          height: 4,
-                          margin: EdgeInsets.only(
-                            right: i < _tracker.requiredStreak - 1 ? 6 : 0,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: Colors.white24),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF10B981),
+                              shape: BoxShape.circle,
+                            ),
                           ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(2),
-                            color: i < streak
-                                ? ((_tracker.activeLabel?.toLowerCase() ==
-                                        'fresh')
-                                    ? const Color(0xFF10B981)
-                                    : const Color(0xFFEF4444))
-                                : Colors.white24,
+                          const SizedBox(width: 6),
+                          const Text(
+                            'Live',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: _manualCaptureNow,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: SariwaColors.brandPrimary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 10,
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!kIsWeb) ...[
+                          _CircleIconOverlayButton(
+                            icon: _torchOn
+                                ? CupertinoIcons.bolt_fill
+                                : CupertinoIcons.bolt_slash,
+                            tooltip: _torchOn ? 'Turn off flash' : 'Flash',
+                            active: _torchOn,
+                            onTap: _toggleTorch,
+                          ),
+                          const SizedBox(width: 10),
+                        ],
+                        _CircleIconOverlayButton(
+                          icon: CupertinoIcons.xmark,
+                          tooltip: 'Close',
+                          onTap: widget.onClose,
                         ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                      icon: const Icon(CupertinoIcons.camera_fill, size: 16),
-                      label: const Text(
-                        'Capture & Grade Now',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
+            ),
+          ),
+        ),
+
+        // 4. Subtle bottom gradient scrim + native camera control dock
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.72),
+                  Colors.black.withValues(alpha: 0.28),
+                  Colors.transparent,
+                ],
+                stops: const [0.0, 0.62, 1.0],
+              ),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Single-line floating status pill
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: hasLiveVerdict
+                            ? (primaryIsFresh
+                                ? const Color(0xFF065F46).withValues(alpha: 0.85)
+                                : const Color(0xFF991B1B).withValues(alpha: 0.85))
+                            : Colors.black.withValues(alpha: 0.52),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: hasLiveVerdict
+                              ? (primaryIsFresh
+                                  ? const Color(0xFF34D399)
+                                  : const Color(0xFFF87171))
+                              : Colors.white24,
+                        ),
+                      ),
+                      child: Text(
+                        _statusMessage,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Native camera mode selector (Auto · Eye · Gill)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (final region in AnatomicalRegion.values) ...[
+                          _RegionOverlayChip(
+                            label: region == AnatomicalRegion.gill
+                                ? 'Gill'
+                                : (region == AnatomicalRegion.eye
+                                    ? 'Eye'
+                                    : 'Auto'),
+                            selected: widget.selectedRegion == region,
+                            onTap: () => widget.onRegionChanged(region),
+                          ),
+                          if (region != AnatomicalRegion.values.last)
+                            const SizedBox(width: 8),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+
+                    // Shutter row: balanced left spacer, center circular shutter, right Dashboard pill
+                    Row(
+                      children: [
+                        const Expanded(child: SizedBox.shrink()),
+                        Semantics(
+                          button: true,
+                          label: 'Save snapshot',
+                          child: GestureDetector(
+                            onTap: _isSaving ? null : _saveSnapshotNow,
+                            child: Container(
+                              width: 68,
+                              height: 68,
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 3,
+                                ),
+                              ),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: _isSaving
+                                      ? Colors.white54
+                                      : Colors.white,
+                                ),
+                                child: _isSaving
+                                    ? const Padding(
+                                        padding: EdgeInsets.all(16),
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          color: Color(0xFF07131A),
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: widget.fullScreen
+                                ? GestureDetector(
+                                    onTap: widget.onClose,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(alpha: 0.45),
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(color: Colors.white24),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            'Dashboard',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                          SizedBox(width: 2),
+                                          Icon(
+                                            CupertinoIcons.chevron_right,
+                                            color: Colors.white70,
+                                            size: 13,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -601,7 +804,7 @@ class _RegionOverlayChip extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: selected
               ? SariwaColors.brandPrimary
@@ -615,7 +818,7 @@ class _RegionOverlayChip extends StatelessWidget {
           label,
           style: TextStyle(
             color: Colors.white,
-            fontSize: 12,
+            fontSize: 11.5,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
@@ -653,37 +856,39 @@ class _CircleIconOverlayButton extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: Colors.white30),
           ),
-          child: Icon(icon, color: Colors.white, size: 17),
+          child: Icon(icon, color: Colors.white, size: 16),
         ),
       ),
     );
   }
 }
 
-class _LiveOverlayPainter extends CustomPainter {
+class _LiveYoloOverlayPainter extends CustomPainter {
   final List<LiveFrameDetection> detections;
+  final List<Rect> fishBoxes;
   final bool showCenterGuide;
 
-  const _LiveOverlayPainter({
+  const _LiveYoloOverlayPainter({
     required this.detections,
+    required this.fishBoxes,
     required this.showCenterGuide,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
+    // 1. Subtle center 1:1 framing brackets when searching or in Gill mode
     if (showCenterGuide) {
-      final side = (size.shortestSide * 0.66).clamp(120.0, size.shortestSide);
+      final side = (size.shortestSide * 0.64).clamp(120.0, size.shortestSide);
       final rect = Rect.fromCenter(
         center: Offset(size.width / 2, size.height / 2),
         width: side,
         height: side,
       );
       final guidePaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.65)
+        ..color = Colors.white.withValues(alpha: 0.55)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.0;
       const corner = 24.0;
-      // Draw 4 crisp corner brackets
       canvas.drawLine(rect.topLeft, rect.topLeft + const Offset(corner, 0), guidePaint);
       canvas.drawLine(rect.topLeft, rect.topLeft + const Offset(0, corner), guidePaint);
       canvas.drawLine(rect.topRight, rect.topRight + const Offset(-corner, 0), guidePaint);
@@ -694,8 +899,27 @@ class _LiveOverlayPainter extends CustomPainter {
       canvas.drawLine(rect.bottomRight, rect.bottomRight + const Offset(0, -corner), guidePaint);
     }
 
-    for (final det in detections) {
-      // Skip full-frame [0,0,1,1] box so close-up view stays clean
+    // 2. Cyan fish-body bounding boxes (YOLO class 0: fish)
+    final fishPaint = Paint()
+      ..color = const Color(0xFF38BDF8).withValues(alpha: 0.78)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0;
+    for (final fb in fishBoxes) {
+      final box = Rect.fromLTRB(
+        fb.left * size.width,
+        fb.top * size.height,
+        fb.right * size.width,
+        fb.bottom * size.height,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(box, const Radius.circular(10)),
+        fishPaint,
+      );
+    }
+
+    // 3. Per-fish eye/freshness bounding boxes (YOLO class 1 + Model B verdict)
+    for (int i = 0; i < detections.length; i++) {
+      final det = detections[i];
       if (det.rect.width >= 0.98 && det.rect.height >= 0.98) continue;
 
       final box = Rect.fromLTRB(
@@ -717,36 +941,62 @@ class _LiveOverlayPainter extends CustomPainter {
         paint,
       );
 
-      final textPainter = TextPainter(
-        text: TextSpan(
-          text: ' ${det.label} ${(det.confidence * 100).toStringAsFixed(0)}% ',
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
+      // Subtle crosshair dot at detected eye center
+      final center = Offset(
+        det.eyeCenter.dx * size.width,
+        det.eyeCenter.dy * size.height,
+      );
+      canvas.drawCircle(center, 4.0, Paint()..color = color);
+      canvas.drawCircle(
+        center,
+        7.5,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.7)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
 
-      final labelTop = (box.top - textPainter.height - 6).clamp(8.0, size.height - 30);
-      final bgRect = Rect.fromLTWH(
-        box.left.clamp(8.0, size.width - textPainter.width - 12),
-        labelTop,
-        textPainter.width + 8,
-        textPainter.height + 4,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(bgRect, const Radius.circular(6)),
-        Paint()..color = color.withValues(alpha: 0.9),
-      );
-      textPainter.paint(canvas, Offset(bgRect.left + 4, bgRect.top + 2));
+      final prefix = detections.length > 1 ? '#${i + 1} ' : '';
+      final labelText =
+          '$prefix${det.label} ${(det.confidence * 100).toStringAsFixed(0)}%';
+      _drawTag(canvas, size, box.left, box.top - 24, labelText, color);
     }
   }
 
+  void _drawTag(
+    Canvas canvas,
+    Size size,
+    double rawLeft,
+    double rawTop,
+    String text,
+    Color bgColor,
+  ) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: ' $text ',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    final left = rawLeft.clamp(6.0, (size.width - tp.width - 14).clamp(6.0, size.width));
+    final top = rawTop.clamp(6.0, (size.height - tp.height - 10).clamp(6.0, size.height));
+    final bgRect = Rect.fromLTWH(left, top, tp.width + 8, tp.height + 4);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(bgRect, const Radius.circular(6)),
+      Paint()..color = bgColor.withValues(alpha: 0.92),
+    );
+    tp.paint(canvas, Offset(bgRect.left + 4, bgRect.top + 2));
+  }
+
   @override
-  bool shouldRepaint(covariant _LiveOverlayPainter oldDelegate) {
+  bool shouldRepaint(covariant _LiveYoloOverlayPainter oldDelegate) {
     return oldDelegate.detections != detections ||
+        oldDelegate.fishBoxes != fishBoxes ||
         oldDelegate.showCenterGuide != showCenterGuide;
   }
 }
