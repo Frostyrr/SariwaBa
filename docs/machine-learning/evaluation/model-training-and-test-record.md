@@ -127,3 +127,44 @@ No models were retrained on 26 November; all three locked Nov 25 checkpoints and
 | Day 3 Not Fresh (`99` confident, `8` abstained) | 3 | **96** | 96.97% |
 
 Overall unseen Batch 2 end-to-end accuracy with runtime pipeline fixes: **93.64%** (`162/173`, up from `92.74%`). Refreshed confusion matrix PNG and JSON metrics are saved in `backend/ml/results/active_2026-11-25/` (`batch2_v2_end_to_end_yolo_confusion_matrix.png`, `pipeline_audit_fixes_2026-11-26.json`).
+
+---
+
+## 4 December 2026 — Local Collection v3 (`1,788` Photos), Leak-Free Retrain (Models A & B), and Unseen Local Eye + Gill Validation
+
+Following the post-defense field audit on 1 December (`dec_1_2026`), a balanced **Batch 3 (`local_collection_v3`)** cohort of **4 separate market tilapia** across **3 plain trays** (`fish_1_silvertray`, `fish_2_bluetray`, `fish_3_blacktray`, `fish_4_silvertray`), **both Android and iPhone**, **indoor + outdoor lighting**, and **fork-opened gills in both Fresh (Day 1) and Not Fresh (Day 3 morning, ~44h unchilled)** was collected (`763` Day 1 Fresh + `1,025` Day 3 Not Fresh = **`1,788` `.jpg` photos**, all iPhone `.HEIC` converted to `.jpg` and removed), plus `28` `blue_objects` hard negatives for Model A.
+
+Both **Model A** and **Model B** were retrained with **`RT-02` resolved** (`Image.draft("RGB", (512, 512))` removed; `0.0` exact train/serve tensor parity), **cross-split perceptual `dHash` deduplication (`hamming <= 6`, removing `908` cross-source public duplicates)**, and strict **specimen-level splits** (`fish_1` + `fish_2` in `train`; `fish_3_blacktray` in Model B `val`; **`fish_4_silvertray` kept 100% unseen** across both Model A and Model B):
+
+| Model | Active Version / SHA-256 Prefix | Split Counts | Key Held-Out & Unseen Results | Active? |
+| --- | --- | --- | --- | --- |
+| **A Photo checker** | `validator-4d82d069aac2` (`3a145ade...`, thr `0.85`, 10 ep, best ep 8, `val_macro_f1 = 0.9804`) | `2,623` train (added `fish_1` + `fish_2` + `18` `blue_objects`) / `250` val / `289` test (incl. `10` unseen `blue_objects`) | Held-out test (`289`): **`0.0%` unsupported FA (`0/72`)**, **`0.0%` unsup-whole (`0/72`)**, Eye accept **`87.38%`** (up from `76.70%`), Gill accept **`96.97%`** (up from `93.94%`). Hard negatives: **`0/60` `red_cloth`**, **`0/10` `red_tray_objects`**, **`0/28` `blue_objects`** (`0/10` unseen). Blue-tray Tilapia (`fish_2`): `0–50% -> 100%`. Unseen `fish_4`: **`96.8%` eyes (`151/156`)**, **`99.2%` gills (`252/254`)**, **`99.3%` whole (`151/152`)**. | **Yes** (`sariwaba_validator.pth`) |
+| **B Freshness classifier** | `model_b_v3_candidate.pth` (`98e537f9...`, 10 ep, best ep 7, `--aug-profile robust`, `RT-02`) | `3,058` train (1:1 balanced `1,511` Fresh / `1,547` NonFresh, deduped public + Batch 1 + `fish_1`/`fish_2` + YOLO crops) / `772` val (public + unseen `fish_3_blacktray`) / `390` leak-free public test (`fish_4` + Batch 2 `100%` unseen) | Val acc **`98.32%`** (`Macro-F1 = 0.9832`); leak-free 390 test acc **`98.46%` (`384/390`; `99.07%` Not Fresh recall, only `2/214` missed)**. Unseen `fish_4` Eyes: **`98.68%` gated** (up from `66.92%`, `85/85 = 100%` NF). Unseen `fish_4` Gills: **`90.08%` gated / `90.28%` conf** (`149/149 = 100%` NF). Unseen `fish_4` Whole $\rightarrow$ YOLO: **`100.00%` (`149/149`)**. Unseen Batch 2 Red-Tray Whole $\rightarrow$ YOLO: **`95.38%` conf (`165/173`, `98.93%` valid coverage `185/187`, `70/70 = 100%` Fresh)**. | **Yes** (`sariwaba_mobilenetv3_best.pth`) |
+| **C Eye finder** | Day 3 `sariwaba_eye_detector.pt` (unchanged, `2.50x` crop) | Evaluated end-to-end on unseen Batch 2 (`187`) and `fish_4` (`152`) | **`98.93%`** (`185/187`) valid eye coverage on Batch 2; **`98.03%`** (`149/152`) on unseen `fish_4` with **`100.00%`** freshness accuracy. | **Yes** (unchanged) |
+
+### 1. Leak-Free Model B Confusion Matrix on Public Held-Out Test Split (`390` photos, zero cross-split `dHash <= 6` duplicates)
+
+| Expected label | Predicted Fresh | Predicted Not Fresh | Recall |
+| --- | ---: | ---: | ---: |
+| Fresh (`176`) | **172** | 4 | 97.73% |
+| Not Fresh (`214`) | 2 | **212** | 99.07% |
+
+Overall leak-free held-out test accuracy: **98.46%** (`384/390`).
+
+### 2. Unseen Local Specimen (`fish_4_silvertray`, Dark-Skinned Tilapia — `100%` Held Out from Models A & B)
+
+| `fish_4` Test Cohort | Gated Scans | Predicted Fresh (Expected Fresh) | Predicted Not Fresh (Expected Not Fresh) | Accuracy (Gated / Conf `>=0.55`) |
+| --- | ---: | ---: | ---: | ---: |
+| **Eyes close-up (`156` total)** | `151` (`96.8%`) | `64 / 66` (`97.0%`) | `85 / 85` (**`100.0%`**) | **`98.68%`** / **`98.65%`** *(up from `66.92%`)* |
+| **Exposed Gills (`254` total)** | `252` (`99.2%`) | `78 / 103` (`75.7%`) | `149 / 149` (**`100.0%`**) | **`90.08%`** / **`90.28%`** *(up from `87.35%`)* |
+| **Whole-Fish $\rightarrow$ YOLO `2.50x` (`152` total)** | `149` (`98.0%`) | `59 / 59` (**`100.0%`**) | `90 / 90` (**`100.0%`**) | **`100.00%`** / **`100.00%`** *(up from `85.82%`)* |
+
+### 3. Updated Unseen Batch 2 (`local_collection_v2` Red-Tray Whole-Fish $\rightarrow$ YOLO `2.50x`, `187` photos)
+
+| Expected label (`local_collection_v2`) | Predicted Fresh | Predicted Not Fresh | Recall |
+| --- | ---: | ---: | ---: |
+| Day 1 Fresh (`70` confident, `5` abstained) | **70** | 0 | **100.00%** |
+| Day 3 Not Fresh (`103` confident, `7` abstained) | 8 | **95** | 92.23% |
+
+Overall unseen Batch 2 end-to-end confident accuracy: **95.38%** (`165/173`, up from `93.64%`), with valid eye-crop coverage rising from `97.33%` (`182/187`) to **`98.93%` (`185/187`)**.
+- **Verification & Artifacts:** `56/56` Django `classification` tests passed (`1.78s`), Grad-CAM verified direct attention to eyeball & gill lamellae (eliminating dark-cheek and metal-fork shortcuts), and confusion matrix PNGs/CSVs/JSON are saved in `backend/ml/results/active_2026-12-04/` (run artifacts and Nov 23 backups in `backend/datasets/local_collection/training_runs/dec04_v3_retrain/`).

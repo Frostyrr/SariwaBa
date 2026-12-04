@@ -12,6 +12,7 @@ import '../../constants/config/app_breakpoints.dart';
 import '../../constants/theme/app_colors.dart';
 import '../../constants/theme/timber_typography.dart';
 import '../classification/eye_zoom_modal.dart';
+import '../classification/live_camera_scanner.dart';
 import '../classification/responsive_image_upload_zone.dart';
 import '../common/sariwa_skeleton.dart';
 import '../common/staggered_reveal.dart';
@@ -43,6 +44,32 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
   Uint8List? _decodedBytes;
   int? _hoveredEyeTileIndex;
   int? _hoveredEyeMarkerIndex;
+  bool _isLiveScanActive = false;
+
+  Future<void> _openLiveScan() async {
+    if (widget.state.isUploadingImage) return;
+    if (widget.onRequestPermission != null) {
+      final allowed = await widget.onRequestPermission!(ImageSource.camera);
+      if (!allowed || !mounted) return;
+    }
+    setState(() => _isLiveScanActive = true);
+  }
+
+  void _handleLiveScanLocked(Uint8List cropBytes, String regionType) {
+    if (!mounted) return;
+    setState(() => _isLiveScanActive = false);
+    final region = regionType == 'gill'
+        ? AnatomicalRegion.gill
+        : (regionType == 'eye'
+            ? AnatomicalRegion.eye
+            : (widget.state.selectedRegion ?? AnatomicalRegion.auto));
+    widget.controller.selectRegion(region);
+    widget.controller.setSelectedImage(
+      bytes: cropBytes,
+      filename: 'live_scan.jpg',
+    );
+    widget.controller.classify();
+  }
 
   void _openEyeZoomModal(
     ClassificationState state,
@@ -179,6 +206,17 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
                     key: const ValueKey('scanner_uploading'),
                     child: _buildImageUploadingCard(),
                   )
+                : _isLiveScanActive
+                ? KeyedSubtree(
+                    key: const ValueKey('scanner_live_camera'),
+                    child: LiveCameraScanner(
+                      selectedRegion:
+                          state.selectedRegion ?? AnatomicalRegion.auto,
+                      onRegionChanged: controller.selectRegion,
+                      onScanLocked: _handleLiveScanLocked,
+                      onClose: () => setState(() => _isLiveScanActive = false),
+                    ),
+                  )
                 : state.selectedImageBytes == null
                 ? KeyedSubtree(
                     key: const ValueKey('scanner_dropzone'),
@@ -187,6 +225,7 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
                       controller: controller,
                       showMobileCameraButton: !isMobileScreen,
                       onRequestPermission: widget.onRequestPermission,
+                      onOpenLiveScan: _openLiveScan,
                     ),
                   )
                 : KeyedSubtree(

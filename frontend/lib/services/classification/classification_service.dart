@@ -153,8 +153,63 @@ abstract interface class EyeProposalService {
   Future<EyeProposalResult> findEyes(Uint8List bytes, String filename);
 }
 
+class LiveFrameDetection {
+  final Rect rect;
+  final Offset eyeCenter;
+  final String regionType;
+  final String label;
+  final double confidence;
+  final Uint8List cropBytes;
+
+  const LiveFrameDetection({
+    required this.rect,
+    required this.eyeCenter,
+    required this.regionType,
+    required this.label,
+    required this.confidence,
+    required this.cropBytes,
+  });
+
+  bool get isFresh => label.toLowerCase() == 'fresh';
+}
+
+class LiveFrameResult {
+  final String status;
+  final String? guidanceCode;
+  final String? guidanceMessage;
+  final String? regionType;
+  final String? label;
+  final double? confidence;
+  final List<LiveFrameDetection> detections;
+  final double latencyMs;
+
+  const LiveFrameResult({
+    required this.status,
+    this.guidanceCode,
+    this.guidanceMessage,
+    this.regionType,
+    this.label,
+    this.confidence,
+    this.detections = const [],
+    this.latencyMs = 0,
+  });
+
+  bool get isClassified => status == 'CLASSIFIED' && label != null;
+  bool get isFresh => (label ?? '').toLowerCase() == 'fresh';
+  LiveFrameDetection? get primaryDetection =>
+      detections.isNotEmpty ? detections.first : null;
+}
+
+abstract interface class LiveFrameService {
+  Future<LiveFrameResult> analyzeLiveFrame({
+    required Uint8List bytes,
+    String filename = 'live_frame.jpg',
+    String regionType = 'auto',
+  });
+}
+
 class ClassificationServiceImpl
-    implements ClassificationService, EyeProposalService {
+    implements ClassificationService, EyeProposalService, LiveFrameService {
   final Dio _dio;
 
   final bool guestRequest;
@@ -459,6 +514,106 @@ class ClassificationServiceImpl
         message:
             'Classification request failed (${statusCode ?? 'network error'}).',
         statusCode: statusCode,
+      );
+    }
+  }
+
+  @override
+  Future<LiveFrameResult> analyzeLiveFrame({
+    required Uint8List bytes,
+    String filename = 'live_frame.jpg',
+    String regionType = 'auto',
+  }) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.liveFrame,
+        data: FormData.fromMap({
+          'image': MultipartFile.fromBytes(
+            bytes,
+            filename: filename,
+            contentType: _detectMediaType(bytes, filename),
+          ),
+          'region_type': regionType,
+        }),
+        options: Options(
+          extra: {'guestRequest': guestRequest},
+          validateStatus: (status) =>
+              status == 200 || status == 400 || status == 413 || status == 422,
+        ),
+      );
+      final data = response.data ?? const <String, dynamic>{};
+      if (response.statusCode != 200) {
+        final error = data['error'];
+        final msg = error is Map
+            ? (error['message'] ?? 'Could not analyze camera frame.').toString()
+            : 'Could not analyze camera frame.';
+        final code = error is Map
+            ? (error['code'] ?? 'LIVE_FRAME_ERROR').toString()
+            : 'LIVE_FRAME_ERROR';
+        return LiveFrameResult(
+          status: 'GUIDANCE',
+          guidanceCode: code,
+          guidanceMessage: msg,
+        );
+      }
+
+      final rawDetections = data['detections'] as List<dynamic>? ?? const [];
+      final detections = <LiveFrameDetection>[];
+      for (final raw in rawDetections) {
+        if (raw is! Map) continue;
+        final rectList = raw['rect'] as List<dynamic>? ?? const [];
+        final centerList = raw['eye_center'] as List<dynamic>? ?? const [];
+        final cropB64 = raw['crop_base64']?.toString() ?? '';
+        if (rectList.length != 4 || cropB64.isEmpty) continue;
+        final rect = Rect.fromLTRB(
+          (rectList[0] as num).toDouble().clamp(0.0, 1.0),
+          (rectList[1] as num).toDouble().clamp(0.0, 1.0),
+          (rectList[2] as num).toDouble().clamp(0.0, 1.0),
+          (rectList[3] as num).toDouble().clamp(0.0, 1.0),
+        );
+        final eyeCenter = centerList.length == 2
+            ? Offset(
+                (centerList[0] as num).toDouble().clamp(0.0, 1.0),
+                (centerList[1] as num).toDouble().clamp(0.0, 1.0),
+              )
+            : rect.center;
+        detections.add(
+          LiveFrameDetection(
+            rect: rect,
+            eyeCenter: eyeCenter,
+            regionType: (raw['region_type'] ?? 'eye').toString(),
+            label: (raw['label'] ?? '').toString(),
+            confidence: (raw['confidence'] as num?)?.toDouble() ?? 0.0,
+            cropBytes: base64Decode(cropB64),
+          ),
+        );
+      }
+
+      return LiveFrameResult(
+        status: (data['status'] ?? 'GUIDANCE').toString(),
+        guidanceCode: data['guidance_code']?.toString(),
+        guidanceMessage: data['guidance_message']?.toString(),
+        regionType: data['region_type']?.toString(),
+        label: data['label']?.toString(),
+        confidence: (data['confidence'] as num?)?.toDouble(),
+        detections: detections,
+        latencyMs: (data['latency_ms'] as num?)?.toDouble() ?? 0.0,
+      );
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.sendTimeout ||
+          e.type == DioExceptionType.connectionError) {
+        return const LiveFrameResult(
+          status: 'GUIDANCE',
+          guidanceCode: 'NETWORK_ERROR',
+          guidanceMessage: 'Reconnecting to server...',
+        );
+      }
+      return const LiveFrameResult(
+        status: 'GUIDANCE',
+        guidanceCode: 'REQUEST_FAILED',
+        guidanceMessage: 'Hold steady — retrying live frame...',
       );
     }
   }

@@ -162,7 +162,8 @@ def main():
     datasets = {
         split: SariwaBaSharedDataset("validator_v2" if args.four_class else "validator", split=split,
             transform=training_transform if split == "train" else _build_eval_transform(224),
-            metadata_dir=args.metadata_dir)
+            metadata_dir=args.metadata_dir,
+            cache_max_dim=640 if split == "train" else 0)
         for split in splits
     }
     model = models.mobilenet_v3_small(weights=models.MobileNet_V3_Small_Weights.DEFAULT)

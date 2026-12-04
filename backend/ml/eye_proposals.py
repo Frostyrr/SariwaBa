@@ -81,6 +81,8 @@ def propose_eye_crops(image):
 
     # Prioritize eyes contained inside a detected fish body, then highest detector confidence
     eye_candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    if any(in_fish for in_fish, _conf, _coords in eye_candidates):
+        eye_candidates = [item for item in eye_candidates if item[0]]
 
     for _in_fish, _conf, coordinates in eye_candidates[:8]:
         left, top, right, bottom = coordinates

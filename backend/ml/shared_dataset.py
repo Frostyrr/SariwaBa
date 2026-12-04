@@ -110,6 +110,7 @@ class SariwaBaSharedDataset(Dataset):
         split=None,
         transform=None,
         metadata_dir=None,
+        cache_max_dim=0,
     ):
         if model_type not in CLASS_MAPPINGS:
             raise ValueError(
@@ -123,6 +124,7 @@ class SariwaBaSharedDataset(Dataset):
 
         self.model_type = model_type
         self.transform = transform
+        self.cache = None
         self.class_to_idx = CLASS_MAPPINGS[
             model_type
         ].copy()
@@ -291,15 +293,36 @@ class SariwaBaSharedDataset(Dataset):
                 f"split={split}."
             )
 
+        if cache_max_dim and cache_max_dim > 0:
+            import io as _io
+            from concurrent.futures import ThreadPoolExecutor as _TPE
+
+            def _load_one(item):
+                p, _lbl = item
+                with Image.open(p) as source:
+                    img = ImageOps.exif_transpose(source).convert("RGB")
+                    if max(img.size) > cache_max_dim:
+                        img.thumbnail((cache_max_dim, cache_max_dim), Image.Resampling.LANCZOS)
+                    buf = _io.BytesIO()
+                    img.save(buf, format="JPEG", quality=95)
+                    return buf.getvalue()
+
+            with _TPE(max_workers=8) as ex:
+                self.cache = list(ex.map(_load_one, self.samples))
+
     def __len__(self):
         return len(self.samples)
 
     def __getitem__(self, index):
         image_path, label = self.samples[index]
 
-        with Image.open(image_path) as source:
-            source.draft("RGB", (512, 512))
-            image = ImageOps.exif_transpose(source).convert("RGB")
+        if self.cache is not None:
+            import io as _io
+            with Image.open(_io.BytesIO(self.cache[index])) as cached:
+                image = cached.convert("RGB")
+        else:
+            with Image.open(image_path) as source:
+                image = ImageOps.exif_transpose(source).convert("RGB")
 
         if self.transform is not None:
             image = self.transform(image)

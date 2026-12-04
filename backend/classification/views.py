@@ -18,7 +18,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from authentication.throttles import ClassifyRateThrottle
+from authentication.throttles import ClassifyRateThrottle, LiveFrameRateThrottle
 
 from ml.eye_proposals import DetectorUnavailable, propose_eye_crops
 from ml.predict import (
@@ -62,6 +62,7 @@ __all__ = [
     "MIN_IMAGE_DIMENSION",
     "PRELIMINARY_DISCLAIMER",
     "eye_proposals",
+    "live_frame",
     "classify_fish",
     "list_history",
     "history_detail",
@@ -168,6 +169,195 @@ def eye_proposals(request):
     if proposals or is_heic:
         payload.update(size_meta)
     return Response(payload)
+
+
+def _encode_crop_base64(pil_img: Image.Image) -> str:
+    crop = pil_img.copy()
+    crop.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+    with io.BytesIO() as buf:
+        crop.save(buf, format="JPEG", quality=92)
+        return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([LiveFrameRateThrottle])
+@parser_classes([MultiPartParser, FormParser])
+def live_frame(request):
+    """
+    Stateless single-roundtrip live camera frame analysis.
+    Reuses Model C (YOLO) + Model A (0.85 gate) + Model B (0.55 guard) without
+    writing intermediate frames to ClassificationHistory or TelemetryLog.
+    """
+    start_time = time.perf_counter()
+    upload = request.FILES.get("image")
+    raw_region = request.data.get("region_type", "auto")
+    region_type = str(raw_region).strip().lower() if raw_region is not None else "auto"
+    if region_type not in ALLOWED_REGION_TYPES:
+        return error_response(
+            "INVALID_REGION_TYPE",
+            "A valid anatomical region_type ('auto', 'eye' or 'gill') is required.",
+            http_status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        image, _decoded_format = decode_and_validate_upload(
+            upload,
+            max_bytes=MAX_EYE_SOURCE_BYTES,
+            max_dimension=MAX_EYE_SOURCE_DIMENSION,
+            max_pixels=MAX_EYE_SOURCE_PIXELS,
+            check_content_type=False,
+            too_large_status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            too_large_message="The live camera frame must be 10 MB or smaller.",
+            empty_message="A valid camera frame is required.",
+            invalid_format_as_dimensions=True,
+            thumbnail_to=MAX_IMAGE_DIMENSION,
+        )
+    except ImageValidationError as exc:
+        return error_response(exc.error_code, exc.message, http_status=exc.http_status)
+
+    min_freshness_conf = float(getattr(settings, "FRESHNESS_MIN_CONFIDENCE", 0.55))
+
+    def _guidance_response(code: str, message: str, detections=None):
+        return Response(
+            {
+                "status": "GUIDANCE",
+                "guidance_code": code,
+                "guidance_message": message,
+                "region_type": None,
+                "label": None,
+                "confidence": None,
+                "detections": detections or [],
+                "image_width": image.width,
+                "image_height": image.height,
+                "latency_ms": round((time.perf_counter() - start_time) * 1000, 2),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    # 1. Try direct Model A validation on the frame first
+    direct_rejection = None
+    resolved_region = region_type
+    try:
+        validation = validate_image(image, region_type)
+        if region_type == "auto":
+            resolved_region = validation.get("region_type")
+            if resolved_region not in {"eye", "gill"}:
+                raise ModelInferenceError("Validator did not resolve anatomical region.")
+    except InputRejectedError as exc:
+        direct_rejection = exc
+    except (ModelUnavailableError, ModelInferenceError):
+        return error_response(
+            "MODEL_UNAVAILABLE",
+            "Live freshness validation is currently unavailable.",
+            http_status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    # Direct close-up passed Model A -> grade immediately with Model B
+    if direct_rejection is None:
+        try:
+            prediction = predict_image(image, region_type=resolved_region)
+            confidence = float(prediction["confidence"])
+            label = prediction["label"]
+        except (ModelUnavailableError, ModelInferenceError):
+            return error_response(
+                "MODEL_UNAVAILABLE",
+                "Freshness classifier is currently unavailable.",
+                http_status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        if not math.isfinite(confidence) or confidence < min_freshness_conf:
+            return _guidance_response(
+                "FRESHNESS_UNCERTAIN",
+                "Hold steady and adjust lighting for a clearer reading.",
+            )
+
+        return Response(
+            {
+                "status": "CLASSIFIED",
+                "guidance_code": None,
+                "guidance_message": None,
+                "region_type": resolved_region,
+                "label": label,
+                "confidence": confidence,
+                "detections": [
+                    {
+                        "rect": [0.0, 0.0, 1.0, 1.0],
+                        "eye_center": [0.5, 0.5],
+                        "region_type": resolved_region,
+                        "label": label,
+                        "confidence": confidence,
+                        "crop_base64": _encode_crop_base64(image),
+                    }
+                ],
+                "image_width": image.width,
+                "image_height": image.height,
+                "latency_ms": round((time.perf_counter() - start_time) * 1000, 2),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    # 2. For gill mode or explicit region mismatch, return guidance directly (no YOLO eye fallback)
+    if region_type == "gill" or direct_rejection.code == "REGION_MISMATCH":
+        return _guidance_response(direct_rejection.code, str(direct_rejection))
+
+    # 3. For Auto/Eye mode when frame is wide/whole/uncertain, run Model C (YOLO) -> Model A crop gate -> Model B
+    detections = []
+    try:
+        for (left, top, right, bottom), eye_center in propose_eye_crops(image):
+            crop = image.crop((left, top, right, bottom))
+            crop.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+            try:
+                validate_image(crop, "eye")
+            except InputRejectedError:
+                continue
+            prediction = predict_image(crop, region_type="eye")
+            confidence = float(prediction["confidence"])
+            if not math.isfinite(confidence) or confidence < min_freshness_conf:
+                continue
+            detections.append(
+                {
+                    "rect": [
+                        left / image.width,
+                        top / image.height,
+                        right / image.width,
+                        bottom / image.height,
+                    ],
+                    "eye_center": list(eye_center),
+                    "region_type": "eye",
+                    "label": prediction["label"],
+                    "confidence": confidence,
+                    "crop_base64": _encode_crop_base64(crop),
+                }
+            )
+            if len(detections) >= 3:
+                break
+    except (DetectorUnavailable, ModelUnavailableError, ModelInferenceError):
+        return error_response(
+            "MODEL_UNAVAILABLE",
+            "Live eye detection is currently unavailable.",
+            http_status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    if not detections:
+        return _guidance_response(direct_rejection.code, str(direct_rejection))
+
+    primary = detections[0]
+    return Response(
+        {
+            "status": "CLASSIFIED",
+            "guidance_code": None,
+            "guidance_message": None,
+            "region_type": "eye",
+            "label": primary["label"],
+            "confidence": primary["confidence"],
+            "detections": detections,
+            "image_width": image.width,
+            "image_height": image.height,
+            "latency_ms": round((time.perf_counter() - start_time) * 1000, 2),
+        },
+        status=status.HTTP_200_OK,
+    )
 
 
 @api_view(["POST"])

@@ -18,3 +18,7 @@ class AuthRateThrottle(_IdentScopedThrottle):
 
 class ClassifyRateThrottle(_IdentScopedThrottle):
     scope = "classify"
+
+
+class LiveFrameRateThrottle(_IdentScopedThrottle):
+    scope = "live_frame"

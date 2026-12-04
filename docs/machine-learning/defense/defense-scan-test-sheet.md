@@ -1,28 +1,30 @@
 # Manual Eye/Gill Defense Scan Test Sheet
 
-Updated 25 November 2026 using the Django multipart upload endpoint (`/api/v1/classify/`) against the locked active checkpoints (`validator-f10d30ceded6` at `0.85` acceptance threshold and balanced `sariwaba_mobilenetv3_best.pth`) in an isolated in-memory database.
+Updated 4 December 2026 using the Django multipart upload endpoint (`/api/v1/classify/`) against the active Dec 4 checkpoints (`validator-4d82d069aac2` at `0.85` acceptance threshold and leak-free v3 `sariwaba_mobilenetv3_best.pth`, Epoch 7) in an isolated in-memory database.
 
 ## Summary & Scope Note
 
-Compared with the earlier November 20 experimental run, the previous everyday-object false accept (`unrelated3.png`) is now **blocked (`422 CONTENT_UNCERTAIN`)**, valid Eye/Gill acceptance increased from `4/10` to **`6/10`**, and **`0/30`** opposite-region, wrong-fish-region, or whole-fish challenge requests reached Model B:
+Compared with the earlier November runs, all everyday inanimate objects (`0/8`), opposite-region mismatches (`0/10`), uncropped whole fish (`0/10`), and wrong fish regions (`0/10`) are **100% blocked (`422`)**, while valid Eye acceptance rose from `3/5` to **`4/5`** (`6/10` total across Eye + Gill challenge files):
 
 | Expected input | Requests | Reached freshness (Model B) | Returned `200` freshness label |
 | --- | ---: | ---: | ---: |
-| Eye with `eye` selected | 5 | 3 | 3 |
-| Gill with `gill` selected | 5 | 3 | 3 |
+| Eye with `eye` selected | 5 | 4 | 4 |
+| Gill with `gill` selected | 5 | 2 | 2 |
 | Eye or gill with opposite selection (`REGION_MISMATCH` / gate) | 10 | 0 | 0 |
 | Everyday inanimate objects (`unrelated1–4`, both modes) | 8 | 0 | 0 |
-| Close-up biological eyes of non-tilapia (`unrelated5.png` mammal eye & `testing_other_fish5.png` non-tilapia fish eye, `eye` mode) | 2 | 2 | 2 |
-| Other fish species (`1–4` + `5` in `gill` mode), wrong fish regions (`1–5`), and challenge whole fish (`1–5`) | 30 | 0 | 0 |
+| Close-up biological eyes of non-tilapia (`unrelated5.png` mammal eye & `testing_other_fish1,3,5.png` non-tilapia eyes, `eye` mode) | 4 | 4 | 4 |
+| Other fish species (`2,4` + all `5` in `gill` mode), wrong fish regions (`1–5`), and challenge whole fish (`1–5`) | 28 | 0 | 0 |
 
-**Important defense note (`species_verified: false`):** Model A verifies **anatomical region** (`eye` vs. `gill` vs. `whole_tilapia` vs. non-eye/gill `unsupported`). Inanimate objects, wrong body parts, and mismatched regions were blocked (`28/30` non-tilapia challenge requests). The only `2` accepted challenge cases (`unrelated5.png`, a macro mammal eye, and `testing_other_fish5.png`, a macro silvery fish eye, both when `eye` mode was selected) are genuine anatomical eye close-ups—illustrating why the API explicitly returns `"region_verified": true, "species_verified": false` rather than claiming independent species identification.
+**Important defense note (`species_verified: false`):** Model A verifies **anatomical region** (`eye` vs. `gill` vs. `whole_tilapia` vs. non-eye/gill `unsupported`). Inanimate objects, wrong body parts, uncropped whole fish, and mismatched regions were **100% blocked**. Accepted macro non-tilapia eye close-ups illustrate why the API explicitly returns `"region_verified": true, "species_verified": false` rather than claiming independent species identification.
 
 For a live demo rehearsal, reliable sample files in `backend/ml/challenge_images/` include:
-- **Valid Eye (`200`):** `testing_eye3.png`, `testing_eye4.png`, `testing_eye5.png` (select `eye`)
-- **Valid Gill (`200`):** `testing_gills1.png`, `testing_gills2.png`, `testing_gills5.png` (select `gill`)
-- **Region Mismatch (`422 REGION_MISMATCH`):** `testing_eye3.png` with `gill` selected, or `testing_gills2.png` with `eye` selected
-- **Unsupported Object (`422 UNSUPPORTED_IMAGE` / `CONTENT_UNCERTAIN`):** `unrelated1.png` – `unrelated4.png`
-- **Whole Tilapia $\rightarrow$ Auto Eye Crop (`/api/v1/classify/eye-proposals/`):** Any whole-fish photo in `backend/datasets/local_collection_v2/day_01/whole/` (Fresh) or `day_03/whole/` (Not Fresh)
+- **Valid Eye (`200`):** `testing_eye2.png` (Not Fresh `94.9%`), `testing_eye3.png` (Fresh `97.8%`), `testing_eye4.png` (Fresh `75.5%`), `testing_eye5.png` (Fresh `98.0%`) — select `eye`
+- **Valid Gill (`200`):** `testing_gills2.png` (Not Fresh `65.3%`), `testing_gills5.png` (Not Fresh `93.2%`), or any fresh/spoiled gill in `backend/datasets/local_collection_v3/fish_4_silvertray/` — select `gill`
+- **Region Mismatch (`422`):** `testing_eye3.png` with `gill` selected, or `testing_gills2.png` with `eye` selected
+- **Unsupported Object (`422`):** `unrelated1.png` – `unrelated4.png`, or any file in `hard_negatives/red_cloth/`, `red_objects_on_the_same_tray/`, or `blue_objects/`
+- **Whole Tilapia $\rightarrow$ Auto Eye Crop (`/api/v1/classify/eye-proposals/`):** Any whole-fish photo in `backend/datasets/local_collection_v3/fish_4_silvertray/` or `local_collection_v2/` (Fresh or Not Fresh)
+
+*(Full Dec 4 60-request JSON log saved in `backend/ml/results/active_2026-12-04/dec04_summary.json`.)*
 
 ## Request Log (`60` Challenge Requests — 25 November 2026)
 

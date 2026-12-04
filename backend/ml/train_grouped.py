@@ -35,6 +35,18 @@ parser.add_argument("--backbone-lr", type=float, default=2e-4)
 parser.add_argument("--head-lr", type=float, default=1e-3)
 parser.add_argument("--weight-decay", type=float, default=1e-4)
 parser.add_argument("--label-smoothing", type=float, default=0.05)
+parser.add_argument(
+    "--aug-profile",
+    choices=["standard", "robust"],
+    default="standard",
+    help="Augmentation profile ('robust' adds stronger exposure/contrast/sharpness/scale invariance).",
+)
+parser.add_argument(
+    "--train-cache-max-dim",
+    type=int,
+    default=640,
+    help="Pre-decode & LANCZOS-thumbnail training images once in RAM (0=disable) for fast RT-02-clean CPU training.",
+)
 args = parser.parse_args()
 if args.epochs < 1 or args.batch_size < 1:
     parser.error("--epochs and --batch-size must be positive.")
@@ -80,36 +92,72 @@ print(f"Dataset: {args.manifest if args.manifest else DATA_DIR}")
 # TRANSFORMS
 # ============================================================
 
-train_transform = transforms.Compose([
-    transforms.RandomResizedCrop(
-        IMAGE_SIZE,
-        scale=(0.65, 1.0),
-        ratio=(0.8, 1.25),
-    ),
+if args.aug_profile == "robust":
+    # Color-preserving robustness: bridges camera exposure & sharpness differences
+    # without washing out crimson-vs-brown gill color or corneal haze cues.
+    train_transform = transforms.Compose([
+        transforms.RandomResizedCrop(
+            IMAGE_SIZE,
+            scale=(0.60, 1.0),
+            ratio=(0.82, 1.22),
+        ),
+        transforms.RandomHorizontalFlip(p=0.5),
+        transforms.RandomRotation(25),
+        transforms.ColorJitter(
+            brightness=0.25,
+            contrast=0.25,
+            saturation=0.15,
+            hue=0.015,
+        ),
+        transforms.RandomApply(
+            [transforms.RandomAdjustSharpness(sharpness_factor=0.6, p=1.0)],
+            p=0.20,
+        ),
+        transforms.RandomApply(
+            [transforms.RandomAdjustSharpness(sharpness_factor=1.6, p=1.0)],
+            p=0.20,
+        ),
+        transforms.RandomApply(
+            [transforms.GaussianBlur(kernel_size=3, sigma=(0.1, 1.2))],
+            p=0.15,
+        ),
+        transforms.ToTensor(),
+        transforms.Normalize(
+            mean=[0.485, 0.456, 0.406],
+            std=[0.229, 0.224, 0.225],
+        ),
+    ])
+else:
+    train_transform = transforms.Compose([
+        transforms.RandomResizedCrop(
+            IMAGE_SIZE,
+            scale=(0.65, 1.0),
+            ratio=(0.8, 1.25),
+        ),
 
-    transforms.RandomHorizontalFlip(),
+        transforms.RandomHorizontalFlip(),
 
-    transforms.RandomRotation(20),
+        transforms.RandomRotation(20),
 
-    transforms.ColorJitter(
-        brightness=0.20,
-        contrast=0.20,
-        saturation=0.20,
-        hue=0.02,
-    ),
+        transforms.ColorJitter(
+            brightness=0.20,
+            contrast=0.20,
+            saturation=0.20,
+            hue=0.02,
+        ),
 
-    transforms.RandomApply(
-        [transforms.GaussianBlur(kernel_size=3)],
-        p=0.15,
-    ),
+        transforms.RandomApply(
+            [transforms.GaussianBlur(kernel_size=3)],
+            p=0.15,
+        ),
 
-    transforms.ToTensor(),
+        transforms.ToTensor(),
 
-    transforms.Normalize(
-        mean=[0.485, 0.456, 0.406],
-        std=[0.229, 0.224, 0.225],
-    ),
-])
+        transforms.Normalize(
+            mean=[0.485, 0.456, 0.406],
+            std=[0.229, 0.224, 0.225],
+        ),
+    ])
 
 
 eval_transform = transforms.Compose([
@@ -404,18 +452,39 @@ test_dataset = Subset(
 
 
 class LocalFreshnessDataset(Dataset):
-    def __init__(self, samples, transform):
+    def __init__(self, samples, transform, cache_max_dim=0):
         self.samples = samples
         self.transform = transform
+        self.cache = None
+        if cache_max_dim and cache_max_dim > 0:
+            import io as _io
+            from concurrent.futures import ThreadPoolExecutor as _TPE
+
+            def _load_one(item):
+                path, _target = item
+                with Image.open(path) as source:
+                    img = ImageOps.exif_transpose(source).convert("RGB")
+                    if max(img.size) > cache_max_dim:
+                        img.thumbnail((cache_max_dim, cache_max_dim), Image.Resampling.LANCZOS)
+                    buf = _io.BytesIO()
+                    img.save(buf, format="JPEG", quality=95)
+                    return buf.getvalue()
+
+            with _TPE(max_workers=8) as ex:
+                self.cache = list(ex.map(_load_one, samples))
 
     def __len__(self):
         return len(self.samples)
 
     def __getitem__(self, index):
         path, target = self.samples[index]
-        with Image.open(path) as source:
-            source.draft("RGB", (512, 512))
-            image = ImageOps.exif_transpose(source).convert("RGB")
+        if self.cache is not None:
+            import io as _io
+            with Image.open(_io.BytesIO(self.cache[index])) as cached:
+                image = cached.convert("RGB")
+        else:
+            with Image.open(path) as source:
+                image = ImageOps.exif_transpose(source).convert("RGB")
         return self.transform(image), target
 
 
@@ -451,7 +520,11 @@ if args.manifest:
     for s in ("train", "val", "test"):
         if not split_samples[s]:
             parser.error(f"Manifest split '{s}' is empty.")
-    train_dataset = LocalFreshnessDataset(split_samples["train"], train_transform)
+    train_dataset = LocalFreshnessDataset(
+        split_samples["train"],
+        train_transform,
+        cache_max_dim=args.train_cache_max_dim,
+    )
     val_dataset = LocalFreshnessDataset(split_samples["val"], eval_transform)
     test_dataset = LocalFreshnessDataset(split_samples["test"], eval_transform)
     train_targets = [target for _, target in split_samples["train"]]
@@ -839,6 +912,8 @@ for epoch in range(EPOCHS):
             "split_method":
                 "unified_manifest_split" if args.manifest else "grouped_capture_split",
             "local_training": local_metadata,
+            "aug_profile": args.aug_profile,
+            "rt02_no_draft": True,
             "best_epoch": epoch + 1,
         }
 
