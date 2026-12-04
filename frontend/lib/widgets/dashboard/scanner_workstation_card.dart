@@ -42,6 +42,8 @@ class ScannerWorkstationCard extends StatefulWidget {
 }
 
 class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
+  static const bool _enableLiveCameraFeature = false;
+
   ui.Image? _decodedImage;
   Uint8List? _decodedBytes;
   int? _hoveredEyeTileIndex;
@@ -61,7 +63,11 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
     setState(() => _isLiveScanActive = true);
   }
 
-  void _handleLiveScanLocked(Uint8List cropBytes, String regionType) {
+  void _handleLiveScanLocked(
+    Uint8List cropBytes,
+    String regionType, {
+    bool skipEyeDetection = true,
+  }) {
     if (!mounted) return;
     setState(() => _isLiveScanActive = false);
     final region = regionType == 'gill'
@@ -73,7 +79,7 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
     widget.controller.setSelectedImage(
       bytes: cropBytes,
       filename: 'live_scan.jpg',
-      skipEyeDetection: true,
+      skipEyeDetection: skipEyeDetection,
     );
     widget.controller.classify();
   }
@@ -220,7 +226,18 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
                       selectedRegion:
                           state.selectedRegion ?? AnatomicalRegion.auto,
                       onRegionChanged: controller.selectRegion,
-                      onScanLocked: _handleLiveScanLocked,
+                      onScanLocked: (bytes, regionType) =>
+                          _handleLiveScanLocked(
+                        bytes,
+                        regionType,
+                        skipEyeDetection: true,
+                      ),
+                      onRawCaptureFallback: (bytes, regionType) =>
+                          _handleLiveScanLocked(
+                        bytes,
+                        regionType,
+                        skipEyeDetection: false,
+                      ),
                       onClose: () => setState(() => _isLiveScanActive = false),
                     ),
                   )
@@ -232,7 +249,8 @@ class _ScannerWorkstationCardState extends State<ScannerWorkstationCard> {
                       controller: controller,
                       showMobileCameraButton: !isMobileScreen,
                       onRequestPermission: widget.onRequestPermission,
-                      onOpenLiveScan: _openLiveScan,
+                      onOpenLiveScan:
+                          _enableLiveCameraFeature ? _openLiveScan : null,
                     ),
                   )
                 : KeyedSubtree(

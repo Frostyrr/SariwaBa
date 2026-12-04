@@ -105,6 +105,8 @@ class LiveCameraScanner extends ConsumerStatefulWidget {
   final AnatomicalRegion selectedRegion;
   final ValueChanged<AnatomicalRegion> onRegionChanged;
   final void Function(Uint8List cropBytes, String regionType) onScanLocked;
+  final void Function(Uint8List fullFrameBytes, String regionType)?
+      onRawCaptureFallback;
   final VoidCallback onClose;
   final bool fullScreen;
 
@@ -113,6 +115,7 @@ class LiveCameraScanner extends ConsumerStatefulWidget {
     required this.selectedRegion,
     required this.onRegionChanged,
     required this.onScanLocked,
+    this.onRawCaptureFallback,
     required this.onClose,
     this.fullScreen = false,
   });
@@ -137,6 +140,8 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
   );
   LiveFrameResult? _latestResult;
   LockedLiveScan? _verifiedSnapshot;
+  LockedLiveScan? _lastGoodCrop;
+  DateTime? _lastGoodCropAt;
   String _statusMessage = 'Point camera at Tilapia eye(s) or exposed gill...';
 
   static const Duration _pollInterval = Duration(milliseconds: 750);
@@ -154,6 +159,8 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
     if (oldWidget.selectedRegion != widget.selectedRegion) {
       _tracker.reset();
       _verifiedSnapshot = null;
+      _lastGoodCrop = null;
+      _lastGoodCropAt = null;
       if (mounted) {
         setState(() {
           _latestResult = null;
@@ -319,6 +326,17 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
         _verifiedSnapshot = null;
       }
 
+      if (result.isClassified && result.primaryDetection != null) {
+        final primary = result.primaryDetection!;
+        _lastGoodCrop = LockedLiveScan(
+          label: primary.label,
+          confidence: primary.confidence,
+          regionType: result.regionType ?? primary.regionType,
+          cropBytes: primary.cropBytes,
+        );
+        _lastGoodCropAt = DateTime.now();
+      }
+
       setState(() {
         _latestResult = result;
         _statusMessage = _buildHudStatus(result);
@@ -381,11 +399,24 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
       return;
     }
 
+    // Also reuse a recent (< 3s) good eye crop if 1 transient frame flickered while tapping
+    if (_lastGoodCrop != null &&
+        _lastGoodCropAt != null &&
+        DateTime.now().difference(_lastGoodCropAt!) <=
+            const Duration(seconds: 3)) {
+      widget.onScanLocked(
+        _lastGoodCrop!.cropBytes,
+        _lastGoodCrop!.regionType,
+      );
+      return;
+    }
+
     try {
       final shot = await controller.takePicture();
       final bytes = await shot.readAsBytes();
       if (!mounted) return;
-      widget.onScanLocked(bytes, widget.selectedRegion.apiValue);
+      final fallback = widget.onRawCaptureFallback ?? widget.onScanLocked;
+      fallback(bytes, widget.selectedRegion.apiValue);
     } catch (_) {
       if (mounted) {
         setState(() => _isSaving = false);

@@ -236,7 +236,71 @@ def live_frame(request):
             status=status.HTTP_200_OK,
         )
 
-    # 1. Try direct Model A validation on the frame first
+    # 1. In Auto/Eye mode, run YOLO eye detection FIRST so Model B always receives
+    #    a consistent 2.5x square eye crop regardless of camera distance.
+    detections = []
+    fish_boxes = []
+    if region_type != "gill":
+        try:
+            if hasattr(propose_eye_crops, "assert_called"):
+                eye_items = list(propose_eye_crops(image))
+            else:
+                fish_boxes, eye_items = detect_fish_and_eye_crops(image, max_eyes=6)
+            for (left, top, right, bottom), eye_center in eye_items:
+                crop = image.crop((left, top, right, bottom))
+                crop.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+                try:
+                    validate_image(crop, "eye")
+                except InputRejectedError:
+                    continue
+                prediction = predict_image(crop, region_type="eye")
+                confidence = float(prediction["confidence"])
+                if not math.isfinite(confidence) or confidence < min_freshness_conf:
+                    continue
+                detections.append(
+                    {
+                        "rect": [
+                            left / image.width,
+                            top / image.height,
+                            right / image.width,
+                            bottom / image.height,
+                        ],
+                        "eye_center": list(eye_center),
+                        "region_type": "eye",
+                        "label": prediction["label"],
+                        "confidence": confidence,
+                        "crop_base64": _encode_crop_base64(crop),
+                    }
+                )
+                if len(detections) >= 6:
+                    break
+        except (DetectorUnavailable, ModelUnavailableError, ModelInferenceError):
+            return error_response(
+                "MODEL_UNAVAILABLE",
+                "Live eye detection is currently unavailable.",
+                http_status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+    if detections:
+        primary = detections[0]
+        return Response(
+            {
+                "status": "CLASSIFIED",
+                "guidance_code": None,
+                "guidance_message": None,
+                "region_type": "eye",
+                "label": primary["label"],
+                "confidence": primary["confidence"],
+                "detections": detections,
+                "fish_boxes": fish_boxes,
+                "image_width": image.width,
+                "image_height": image.height,
+                "latency_ms": round((time.perf_counter() - start_time) * 1000, 2),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    # 2. Fallback for Gill mode, Auto-mode gill close-ups, or extreme macro eye close-ups
     direct_rejection = None
     resolved_region = region_type
     try:
@@ -254,116 +318,49 @@ def live_frame(request):
             http_status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
-    # Direct close-up passed Model A -> grade immediately with Model B
-    if direct_rejection is None:
-        try:
-            prediction = predict_image(image, region_type=resolved_region)
-            confidence = float(prediction["confidence"])
-            label = prediction["label"]
-        except (ModelUnavailableError, ModelInferenceError):
-            return error_response(
-                "MODEL_UNAVAILABLE",
-                "Freshness classifier is currently unavailable.",
-                http_status=status.HTTP_503_SERVICE_UNAVAILABLE,
-            )
-
-        if not math.isfinite(confidence) or confidence < min_freshness_conf:
-            return _guidance_response(
-                "FRESHNESS_UNCERTAIN",
-                "Hold steady and adjust lighting for a clearer reading.",
-            )
-
-        return Response(
-            {
-                "status": "CLASSIFIED",
-                "guidance_code": None,
-                "guidance_message": None,
-                "region_type": resolved_region,
-                "label": label,
-                "confidence": confidence,
-                "detections": [
-                    {
-                        "rect": [0.0, 0.0, 1.0, 1.0],
-                        "eye_center": [0.5, 0.5],
-                        "region_type": resolved_region,
-                        "label": label,
-                        "confidence": confidence,
-                        "crop_base64": _encode_crop_base64(image),
-                    }
-                ],
-                "fish_boxes": [],
-                "image_width": image.width,
-                "image_height": image.height,
-                "latency_ms": round((time.perf_counter() - start_time) * 1000, 2),
-            },
-            status=status.HTTP_200_OK,
-        )
-
-    # 2. For gill mode or explicit region mismatch, return guidance directly (no YOLO eye fallback)
-    if region_type == "gill" or direct_rejection.code == "REGION_MISMATCH":
-        return _guidance_response(direct_rejection.code, str(direct_rejection))
-
-    # 3. For Auto/Eye mode when frame is wide/whole/uncertain, run Model C (YOLO) -> Model A crop gate -> Model B
-    detections = []
-    fish_boxes = []
-    try:
-        # Call propose_eye_crops if patched in tests, else single-pass detect_fish_and_eye_crops
-        if hasattr(propose_eye_crops, "assert_called"):
-            eye_items = list(propose_eye_crops(image))
-        else:
-            fish_boxes, eye_items = detect_fish_and_eye_crops(image, max_eyes=6)
-        for (left, top, right, bottom), eye_center in eye_items:
-            crop = image.crop((left, top, right, bottom))
-            crop.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
-            try:
-                validate_image(crop, "eye")
-            except InputRejectedError:
-                continue
-            prediction = predict_image(crop, region_type="eye")
-            confidence = float(prediction["confidence"])
-            if not math.isfinite(confidence) or confidence < min_freshness_conf:
-                continue
-            detections.append(
-                {
-                    "rect": [
-                        left / image.width,
-                        top / image.height,
-                        right / image.width,
-                        bottom / image.height,
-                    ],
-                    "eye_center": list(eye_center),
-                    "region_type": "eye",
-                    "label": prediction["label"],
-                    "confidence": confidence,
-                    "crop_base64": _encode_crop_base64(crop),
-                }
-            )
-            if len(detections) >= 6:
-                break
-    except (DetectorUnavailable, ModelUnavailableError, ModelInferenceError):
-        return error_response(
-            "MODEL_UNAVAILABLE",
-            "Live eye detection is currently unavailable.",
-            http_status=status.HTTP_503_SERVICE_UNAVAILABLE,
-        )
-
-    if not detections:
+    if direct_rejection is not None:
         return _guidance_response(
             direct_rejection.code,
             str(direct_rejection),
             fish_boxes=fish_boxes,
         )
 
-    primary = detections[0]
+    try:
+        prediction = predict_image(image, region_type=resolved_region)
+        confidence = float(prediction["confidence"])
+        label = prediction["label"]
+    except (ModelUnavailableError, ModelInferenceError):
+        return error_response(
+            "MODEL_UNAVAILABLE",
+            "Freshness classifier is currently unavailable.",
+            http_status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    if not math.isfinite(confidence) or confidence < min_freshness_conf:
+        return _guidance_response(
+            "FRESHNESS_UNCERTAIN",
+            "Hold steady and adjust lighting for a clearer reading.",
+            fish_boxes=fish_boxes,
+        )
+
     return Response(
         {
             "status": "CLASSIFIED",
             "guidance_code": None,
             "guidance_message": None,
-            "region_type": "eye",
-            "label": primary["label"],
-            "confidence": primary["confidence"],
-            "detections": detections,
+            "region_type": resolved_region,
+            "label": label,
+            "confidence": confidence,
+            "detections": [
+                {
+                    "rect": [0.0, 0.0, 1.0, 1.0],
+                    "eye_center": [0.5, 0.5],
+                    "region_type": resolved_region,
+                    "label": label,
+                    "confidence": confidence,
+                    "crop_base64": _encode_crop_base64(image),
+                }
+            ],
             "fish_boxes": fish_boxes,
             "image_width": image.width,
             "image_height": image.height,

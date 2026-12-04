@@ -42,6 +42,8 @@ class DashboardPage extends ConsumerStatefulWidget {
 }
 
 class _DashboardPageState extends ConsumerState<DashboardPage> {
+  static const bool _enableLiveCameraFeature = false;
+
   final ScrollController _inspectionScrollController = ScrollController();
   final ScrollController _historyScrollController = ScrollController();
   final ScrollController _settingsScrollController = ScrollController();
@@ -185,8 +187,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     Uint8List cropBytes,
     String regionType,
     ClassificationState classState,
-    ClassificationController classController,
-  ) {
+    ClassificationController classController, {
+    bool skipEyeDetection = true,
+  }) {
     _closeMobileLiveCameraPage();
     _navigateTo('Inspection');
     final region = regionType == 'gill'
@@ -198,7 +201,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     classController.setSelectedImage(
       bytes: cropBytes,
       filename: 'live_scan.jpg',
-      skipEyeDetection: true,
+      skipEyeDetection: skipEyeDetection,
     );
     classController.classify();
   }
@@ -245,6 +248,15 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           regionType,
           classState,
           classController,
+          skipEyeDetection: true,
+        ),
+        onRawCaptureFallback: (bytes, regionType) =>
+            _handleFullScreenLiveSnapshot(
+          bytes,
+          regionType,
+          classState,
+          classController,
+          skipEyeDetection: false,
         ),
         onClose: _closeMobileLiveCameraPage,
       ),
@@ -496,7 +508,21 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 ? _buildMobileBottomNav(
                     hideNav:
                         _activeNav == 'Inspection' && classState.hasSelectedImage,
-                    onQuickScan: _openMobileLiveCameraPage,
+                    onQuickScan: _enableLiveCameraFeature
+                        ? _openMobileLiveCameraPage
+                        : () async {
+                            HapticFeedback.mediumImpact();
+                            final allowed = await _checkMobileMediaPermission(
+                              ImageSource.camera,
+                            );
+                            if (!mounted || !allowed) return;
+                            final picked = await classController.pickImage(
+                              ImageSource.camera,
+                            );
+                            if (mounted && picked) {
+                              _navigateTo('Inspection');
+                            }
+                          },
                     onQuickScanLongPress: () => _showQuickCaptureOptions(
                       classController,
                     ),
@@ -551,7 +577,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                           ? _checkMobileMediaPermission
                           : null,
                       onOpenFullScreenLiveCamera:
-                          isMobile ? _openMobileLiveCameraPage : null,
+                          (_enableLiveCameraFeature && isMobile)
+                              ? _openMobileLiveCameraPage
+                              : null,
                     ),
                   );
                 } else if (coreTabIndex == 1) {
@@ -853,7 +881,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               fontFamily: 'Geist',
               letterSpacing: AppTypography.defaultLetterSpacing,
             ),
-            child: isMobileViewport
+            child: (_enableLiveCameraFeature && isMobileViewport)
                 ? PageView(
                     key: const Key('mobile_camera_pager'),
                     controller: _mobileCameraPageController,
