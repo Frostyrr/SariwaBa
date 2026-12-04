@@ -208,7 +208,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     ClassificationController classController,
   ) {
     if (!_isLiveCameraPageActive) {
-      return const ColoredBox(
+      return const Material(
         color: Color(0xFF07131A),
         child: Center(
           child: Column(
@@ -216,26 +216,17 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             children: [
               Icon(
                 CupertinoIcons.viewfinder,
-                size: 40,
-                color: Color(0xFF38BDF8),
+                size: 38,
+                color: Colors.white70,
               ),
-              SizedBox(height: 12),
+              SizedBox(height: 10),
               Text(
-                'Live YOLO Scanner',
+                'Live Scan',
                 style: TextStyle(
                   fontFamily: 'Geist',
-                  fontSize: 16,
+                  fontSize: 15,
                   fontWeight: FontWeight.w600,
                   color: Colors.white,
-                ),
-              ),
-              SizedBox(height: 4),
-              Text(
-                'Multi-fish real-time freshness HUD',
-                style: TextStyle(
-                  fontFamily: 'Geist',
-                  fontSize: 12.5,
-                  color: Colors.white60,
                 ),
               ),
             ],
@@ -243,7 +234,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         ),
       );
     }
-    return ColoredBox(
+    return Material(
       color: const Color(0xFF07131A),
       child: LiveCameraScanner(
         fullScreen: true,
@@ -505,19 +496,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 ? _buildMobileBottomNav(
                     hideNav:
                         _activeNav == 'Inspection' && classState.hasSelectedImage,
-                    onQuickScan: () async {
-                      HapticFeedback.mediumImpact();
-                      final allowed = await _checkMobileMediaPermission(
-                        ImageSource.camera,
-                      );
-                      if (!mounted || !allowed) return;
-                      final picked = await classController.pickImage(
-                        ImageSource.camera,
-                      );
-                      if (mounted && picked) {
-                        _navigateTo('Inspection');
-                      }
-                    },
+                    onQuickScan: _openMobileLiveCameraPage,
                     onQuickScanLongPress: () => _showQuickCaptureOptions(
                       classController,
                     ),

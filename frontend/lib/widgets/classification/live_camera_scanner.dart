@@ -333,7 +333,7 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
   String _buildHudStatus(LiveFrameResult result) {
     if (!result.isClassified) {
       if (result.fishBoxes.isNotEmpty) {
-        return '${result.fishBoxes.length} Tilapia spotted — move slightly closer to the eye';
+        return 'Move slightly closer to the eye';
       }
       return result.guidanceMessage ??
           _defaultPromptForRegion(widget.selectedRegion);
@@ -343,14 +343,13 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
     if (dets.length > 1) {
       final freshCnt = dets.where((d) => d.isFresh).length;
       final nfCnt = dets.length - freshCnt;
-      return '${dets.length} Fish Detected  •  $freshCnt Fresh, $nfCnt Not Fresh';
+      if (nfCnt == 0) return '$freshCnt Fresh';
+      if (freshCnt == 0) return '$nfCnt Not Fresh';
+      return '$freshCnt Fresh · $nfCnt Not Fresh';
     }
 
     final pct = ((result.confidence ?? 0) * 100).toStringAsFixed(0);
-    if (_tracker.isVerified) {
-      return '${result.label} ($pct%)  •  Verified ✓';
-    }
-    return '${result.label} ($pct%)  •  Tracking (${_tracker.streak}/${_tracker.requiredStreak})';
+    return '${result.label} · $pct%';
   }
 
   Future<void> _saveSnapshotNow() async {
@@ -398,24 +397,27 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
   @override
   Widget build(BuildContext context) {
     if (widget.fullScreen) {
-      return ColoredBox(
+      return Material(
         color: const Color(0xFF07131A),
         child: _buildBody(context),
       );
     }
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF0A1922),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: SariwaColors.brandPrimary.withValues(alpha: 0.35),
-          width: 1.5,
+    return Material(
+      type: MaterialType.transparency,
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFF0A1922),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: SariwaColors.brandPrimary.withValues(alpha: 0.35),
+            width: 1.5,
+          ),
         ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: AspectRatio(
-        aspectRatio: kIsWeb ? 4 / 3 : 3 / 4,
-        child: _buildBody(context),
+        clipBehavior: Clip.antiAlias,
+        child: AspectRatio(
+          aspectRatio: kIsWeb ? 4 / 3 : 3 / 4,
+          child: _buildBody(context),
+        ),
       ),
     );
   }
@@ -426,10 +428,10 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(color: Colors.white),
+            CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
             SizedBox(height: 12),
             Text(
-              'Starting Live YOLO Scanner...',
+              'Starting camera...',
               style: TextStyle(color: Colors.white70, fontSize: 13.5),
             ),
           ],
@@ -469,7 +471,6 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
 
     final detections = _latestResult?.detections ?? const <LiveFrameDetection>[];
     final fishBoxes = _latestResult?.fishBoxes ?? const <Rect>[];
-    final latencyMs = _latestResult?.latencyMs ?? 0;
     final hasLiveVerdict = _latestResult?.isClassified == true;
     final primaryIsFresh = _latestResult?.isFresh == true;
 
@@ -486,7 +487,7 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
           ),
         ),
 
-        // 2. Real-time Multi-Fish YOLO bounding boxes + center framing brackets
+        // 2. Real-time bounding boxes + center framing brackets
         IgnorePointer(
           child: CustomPaint(
             painter: _LiveYoloOverlayPainter(
@@ -498,197 +499,249 @@ class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
           ),
         ),
 
-        // 3. Top floating HUD bar (LIVE badge, Region pills, Torch, Close)
+        // 3. Subtle top gradient scrim + minimal top bar (Live, Torch, Close)
         Positioned(
           top: 0,
           left: 0,
           right: 0,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.65),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: Colors.white24),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF10B981),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          latencyMs > 0
-                              ? 'YOLO LIVE · ${latencyMs.round()}ms'
-                              : 'YOLO LIVE',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.48),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: Colors.white24),
+                      ),
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          for (final region in AnatomicalRegion.values) ...[
-                            _RegionOverlayChip(
-                              label: region == AnatomicalRegion.gill
-                                  ? 'Gill'
-                                  : (region == AnatomicalRegion.eye
-                                      ? 'Eye'
-                                      : 'Auto'),
-                              selected: widget.selectedRegion == region,
-                              onTap: () => widget.onRegionChanged(region),
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF10B981),
+                              shape: BoxShape.circle,
                             ),
-                            const SizedBox(width: 6),
-                          ],
+                          ),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'Live',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                  ),
-                  if (!kIsWeb) ...[
-                    _CircleIconOverlayButton(
-                      icon: _torchOn
-                          ? CupertinoIcons.bolt_fill
-                          : CupertinoIcons.bolt_slash,
-                      tooltip: _torchOn ? 'Turn off light' : 'Gill light',
-                      active: _torchOn,
-                      onTap: _toggleTorch,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!kIsWeb) ...[
+                          _CircleIconOverlayButton(
+                            icon: _torchOn
+                                ? CupertinoIcons.bolt_fill
+                                : CupertinoIcons.bolt_slash,
+                            tooltip: _torchOn ? 'Turn off flash' : 'Flash',
+                            active: _torchOn,
+                            onTap: _toggleTorch,
+                          ),
+                          const SizedBox(width: 10),
+                        ],
+                        _CircleIconOverlayButton(
+                          icon: CupertinoIcons.xmark,
+                          tooltip: 'Close',
+                          onTap: widget.onClose,
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 6),
                   ],
-                  _CircleIconOverlayButton(
-                    icon: CupertinoIcons.xmark,
-                    tooltip: 'Back to Dashboard',
-                    onTap: widget.onClose,
-                  ),
-                ],
+                ),
               ),
             ),
           ),
         ),
 
-        // 4. Bottom live HUD telemetry card + Save Snapshot button
+        // 4. Subtle bottom gradient scrim + native camera control dock
         Positioned(
-          left: 12,
-          right: 12,
+          left: 0,
+          right: 0,
           bottom: 0,
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.74),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: hasLiveVerdict
-                        ? (primaryIsFresh
-                            ? const Color(0xFF10B981).withValues(alpha: 0.7)
-                            : const Color(0xFFEF4444).withValues(alpha: 0.7))
-                        : Colors.white24,
-                    width: 1.2,
-                  ),
-                ),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.72),
+                  Colors.black.withValues(alpha: 0.28),
+                  Colors.transparent,
+                ],
+                stops: const [0.0, 0.62, 1.0],
+              ),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      _statusMessage,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
+                    // Single-line floating status pill
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
                         color: hasLiveVerdict
                             ? (primaryIsFresh
-                                ? const Color(0xFF6EE7B7)
-                                : const Color(0xFFFCA5A5))
-                            : Colors.white,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
+                                ? const Color(0xFF065F46).withValues(alpha: 0.85)
+                                : const Color(0xFF991B1B).withValues(alpha: 0.85))
+                            : Colors.black.withValues(alpha: 0.52),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: hasLiveVerdict
+                              ? (primaryIsFresh
+                                  ? const Color(0xFF34D399)
+                                  : const Color(0xFFF87171))
+                              : Colors.white24,
+                        ),
+                      ),
+                      child: Text(
+                        _statusMessage,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 14),
+
+                    // Native camera mode selector (Auto · Eye · Gill)
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        for (int i = 0; i < _tracker.requiredStreak; i++)
-                          Expanded(
-                            child: Container(
-                              height: 4,
-                              margin: EdgeInsets.only(
-                                right: i < _tracker.requiredStreak - 1 ? 6 : 0,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(2),
-                                color: i < _tracker.streak
-                                    ? ((_tracker.activeLabel?.toLowerCase() ==
-                                            'fresh')
-                                        ? const Color(0xFF10B981)
-                                        : const Color(0xFFEF4444))
-                                    : Colors.white24,
-                              ),
-                            ),
+                        for (final region in AnatomicalRegion.values) ...[
+                          _RegionOverlayChip(
+                            label: region == AnatomicalRegion.gill
+                                ? 'Gill'
+                                : (region == AnatomicalRegion.eye
+                                    ? 'Eye'
+                                    : 'Auto'),
+                            selected: widget.selectedRegion == region,
+                            onTap: () => widget.onRegionChanged(region),
                           ),
+                          if (region != AnatomicalRegion.values.last)
+                            const SizedBox(width: 8),
+                        ],
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 18),
+
+                    // Shutter row: balanced left spacer, center circular shutter, right Dashboard pill
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        if (widget.fullScreen)
-                          const Text(
-                            'Swipe left for Dashboard →',
-                            style: TextStyle(
-                              color: Colors.white60,
-                              fontSize: 11.5,
-                            ),
-                          )
-                        else
-                          const SizedBox.shrink(),
-                        ElevatedButton.icon(
-                          onPressed: _isSaving ? null : _saveSnapshotNow,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: SariwaColors.brandPrimary,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 10,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(999),
+                        const Expanded(child: SizedBox.shrink()),
+                        Semantics(
+                          button: true,
+                          label: 'Save snapshot',
+                          child: GestureDetector(
+                            onTap: _isSaving ? null : _saveSnapshotNow,
+                            child: Container(
+                              width: 68,
+                              height: 68,
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 3,
+                                ),
+                              ),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: _isSaving
+                                      ? Colors.white54
+                                      : Colors.white,
+                                ),
+                                child: _isSaving
+                                    ? const Padding(
+                                        padding: EdgeInsets.all(16),
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          color: Color(0xFF07131A),
+                                        ),
+                                      )
+                                    : null,
+                              ),
                             ),
                           ),
-                          icon: const Icon(
-                            CupertinoIcons.camera_fill,
-                            size: 15,
-                          ),
-                          label: Text(
-                            _isSaving ? 'Saving...' : 'Save Snapshot',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
+                        ),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: widget.fullScreen
+                                ? GestureDetector(
+                                    onTap: widget.onClose,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(alpha: 0.45),
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(color: Colors.white24),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            'Dashboard',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                          SizedBox(width: 2),
+                                          Icon(
+                                            CupertinoIcons.chevron_right,
+                                            color: Colors.white70,
+                                            size: 13,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
                           ),
                         ),
                       ],
@@ -831,7 +884,6 @@ class _LiveYoloOverlayPainter extends CustomPainter {
         RRect.fromRectAndRadius(box, const Radius.circular(10)),
         fishPaint,
       );
-      _drawTag(canvas, size, box.left, box.top - 20, 'Tilapia', const Color(0xFF0284C7));
     }
 
     // 3. Per-fish eye/freshness bounding boxes (YOLO class 1 + Model B verdict)
@@ -875,7 +927,7 @@ class _LiveYoloOverlayPainter extends CustomPainter {
 
       final prefix = detections.length > 1 ? '#${i + 1} ' : '';
       final labelText =
-          '$prefix${det.label.toUpperCase()} ${(det.confidence * 100).toStringAsFixed(0)}%';
+          '$prefix${det.label} ${(det.confidence * 100).toStringAsFixed(0)}%';
       _drawTag(canvas, size, box.left, box.top - 24, labelText, color);
     }
   }

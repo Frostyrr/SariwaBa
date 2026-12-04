@@ -37,9 +37,9 @@ parser.add_argument("--weight-decay", type=float, default=1e-4)
 parser.add_argument("--label-smoothing", type=float, default=0.05)
 parser.add_argument(
     "--aug-profile",
-    choices=["standard", "robust"],
+    choices=["standard", "robust", "robust_wb"],
     default="standard",
-    help="Augmentation profile ('robust' adds stronger exposure/contrast/sharpness/scale invariance).",
+    help="Augmentation profile ('robust' adds exposure/sharpness invariance; 'robust_wb' adds mild warm/cool white-balance invariance).",
 )
 parser.add_argument(
     "--train-cache-max-dim",
@@ -92,9 +92,34 @@ print(f"Dataset: {args.manifest if args.manifest else DATA_DIR}")
 # TRANSFORMS
 # ============================================================
 
-if args.aug_profile == "robust":
+class RandomWhiteBalance:
+    """Simulate realistic phone auto-white-balance drift (warm tungsten <-> cool daylight)
+    by applying mild multiplicative RGB channel gains on [0, 1] float tensors."""
+
+    def __init__(self, p: float = 0.65, max_shift: float = 0.14):
+        self.p = p
+        self.max_shift = max_shift
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        if random.random() > self.p:
+            return tensor
+        # Negative shift -> cooler (more blue, less red); positive -> warmer (more red/yellow, less blue)
+        shift = random.uniform(-self.max_shift, self.max_shift)
+        r_gain = 1.0 + shift
+        g_gain = 1.0 + (shift * 0.20)
+        b_gain = 1.0 - shift
+        gains = torch.tensor([r_gain, g_gain, b_gain], dtype=tensor.dtype).view(3, 1, 1)
+        return (tensor * gains).clamp(0.0, 1.0)
+
+
+if args.aug_profile in ("robust", "robust_wb"):
     # Color-preserving robustness: bridges camera exposure & sharpness differences
     # without washing out crimson-vs-brown gill color or corneal haze cues.
+    _post_tensor_augs = (
+        [RandomWhiteBalance(p=0.65, max_shift=0.14)]
+        if args.aug_profile == "robust_wb"
+        else []
+    )
     train_transform = transforms.Compose([
         transforms.RandomResizedCrop(
             IMAGE_SIZE,
@@ -122,6 +147,7 @@ if args.aug_profile == "robust":
             p=0.15,
         ),
         transforms.ToTensor(),
+        *_post_tensor_augs,
         transforms.Normalize(
             mean=[0.485, 0.456, 0.406],
             std=[0.229, 0.224, 0.225],
