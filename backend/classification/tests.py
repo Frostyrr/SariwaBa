@@ -581,5 +581,89 @@ class ClassificationAPITests(TestCase):
         # self.other_user history records are preserved
         self.assertEqual(ClassificationHistory.objects.filter(user=self.other_user).count(), 1)
 
+    def test_live_frame_direct_closeup_returns_classified_without_db_writes(self):
+        img = _create_test_image("JPEG")
+        with patch("classification.views.validate_image") as mock_val, \
+             patch("classification.views.predict_image") as mock_pred:
+            mock_val.return_value = {"region_verified": True, "region_type": "eye"}
+            mock_pred.return_value = {"label": "Fresh", "confidence": 0.93}
+            res = self.client.post(
+                "/api/v1/classify/live-frame/",
+                {"image": img, "region_type": "auto"},
+                format="multipart",
+                HTTP_AUTHORIZATION=self.auth_header,
+            )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["status"], "CLASSIFIED")
+        self.assertEqual(res.data["label"], "Fresh")
+        self.assertEqual(res.data["region_type"], "eye")
+        self.assertEqual(len(res.data["detections"]), 1)
+        self.assertTrue(res.data["detections"][0]["crop_base64"])
+        self.assertEqual(ClassificationHistory.objects.count(), 0)
+        from .models import ClassificationTelemetryLog
+        self.assertEqual(ClassificationTelemetryLog.objects.count(), 0)
+
+    def test_live_frame_whole_fish_uses_yolo_and_gates_crop(self):
+        img = _create_test_image("JPEG", size=(200, 200))
+        with patch("classification.views.validate_image") as mock_val, \
+             patch("classification.views.propose_eye_crops") as mock_yolo, \
+             patch("classification.views.predict_image") as mock_pred:
+            mock_val.side_effect = [
+                InputRejectedError("WHOLE_TILAPIA_CLOSE_UP_REQUIRED", "Whole fish"),
+                {"region_verified": True, "region_type": "eye"},
+            ]
+            mock_yolo.return_value = [([40, 40, 120, 120], (0.4, 0.4))]
+            mock_pred.return_value = {"label": "Not Fresh", "confidence": 0.89}
+            res = self.client.post(
+                "/api/v1/classify/live-frame/",
+                {"image": img, "region_type": "auto"},
+                format="multipart",
+            )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["status"], "CLASSIFIED")
+        self.assertEqual(res.data["label"], "Not Fresh")
+        self.assertEqual(res.data["detections"][0]["rect"], [0.2, 0.2, 0.6, 0.6])
+
+    def test_live_frame_unsupported_returns_guidance(self):
+        img = _create_test_image("JPEG")
+        with patch("classification.views.validate_image") as mock_val, \
+             patch("classification.views.propose_eye_crops", return_value=[]):
+            mock_val.side_effect = InputRejectedError("UNSUPPORTED_IMAGE", "Show a Tilapia eye or gill.")
+            res = self.client.post(
+                "/api/v1/classify/live-frame/",
+                {"image": img, "region_type": "eye"},
+                format="multipart",
+            )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["status"], "GUIDANCE")
+        self.assertEqual(res.data["guidance_code"], "UNSUPPORTED_IMAGE")
+        self.assertEqual(res.data["detections"], [])
+
+    def test_live_frame_low_confidence_returns_freshness_uncertain_guidance(self):
+        img = _create_test_image("JPEG")
+        with patch("classification.views.validate_image") as mock_val, \
+             patch("classification.views.predict_image") as mock_pred:
+            mock_val.return_value = {"region_verified": True, "region_type": "gill"}
+            mock_pred.return_value = {"label": "Fresh", "confidence": 0.51}
+            res = self.client.post(
+                "/api/v1/classify/live-frame/",
+                {"image": img, "region_type": "gill"},
+                format="multipart",
+            )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["status"], "GUIDANCE")
+        self.assertEqual(res.data["guidance_code"], "FRESHNESS_UNCERTAIN")
+
+    def test_live_frame_rejects_invalid_region_type(self):
+        img = _create_test_image("JPEG")
+        res = self.client.post(
+            "/api/v1/classify/live-frame/",
+            {"image": img, "region_type": "tail"},
+            format="multipart",
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(res.data["error"]["code"], "INVALID_REGION_TYPE")
+
+
 
 

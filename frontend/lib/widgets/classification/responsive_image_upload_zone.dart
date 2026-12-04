@@ -25,6 +25,7 @@ class ResponsiveImageUploadZone extends StatefulWidget {
   final ClassificationController controller;
   final bool showMobileCameraButton;
   final Future<bool> Function(ImageSource source)? onRequestPermission;
+  final VoidCallback? onOpenLiveScan;
 
   const ResponsiveImageUploadZone({
     super.key,
@@ -32,6 +33,7 @@ class ResponsiveImageUploadZone extends StatefulWidget {
     required this.controller,
     this.showMobileCameraButton = true,
     this.onRequestPermission,
+    this.onOpenLiveScan,
   });
 
   @override
@@ -384,20 +386,34 @@ class _ResponsiveImageUploadZoneState extends State<ResponsiveImageUploadZone> {
           ),
         ),
         const SizedBox(width: 12),
-        // Right: Secondary Outlined Camera Action
-        _buildDesktopCameraButton(animDuration),
+        // Right: Secondary Outlined Camera + Optional Live Scan Actions
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (widget.onOpenLiveScan != null) _buildLiveScanButton(isFullWidth: false),
+            _buildDesktopCameraButton(animDuration),
+          ],
+        ),
       ],
     );
   }
 
-  /// Mobile Layout: Optional Take a Photo button + full-width Auto | Eye | Gill selector
+  /// Mobile Layout: Optional Take a Photo button + Live Scan + full-width Auto | Eye | Gill selector
   Widget _buildMobileControls(BuildContext context, Duration animDuration) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.showMobileCameraButton) ...[
           _buildMobilePhotoButton(),
+          const SizedBox(height: 10),
+        ],
+        if (widget.onOpenLiveScan != null) ...[
+          _buildLiveScanButton(isFullWidth: true),
           const SizedBox(height: 16),
+        ] else if (widget.showMobileCameraButton) ...[
+          const SizedBox(height: 6),
         ],
 
         // Dedicated Inspection Region Section
@@ -420,6 +436,38 @@ class _ResponsiveImageUploadZoneState extends State<ResponsiveImageUploadZone> {
         ),
       ],
     );
+  }
+
+  Widget _buildLiveScanButton({required bool isFullWidth}) {
+    final btn = OutlinedButton.icon(
+      key: const Key('live_scan_button'),
+      onPressed: widget.state.isUploadingImage ? null : widget.onOpenLiveScan,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: SariwaColors.brandPrimary,
+        backgroundColor: SariwaColors.brandPrimary.withValues(alpha: 0.08),
+        side: BorderSide(
+          color: SariwaColors.brandPrimary.withValues(alpha: 0.45),
+          width: 1.2,
+        ),
+        padding: EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: isFullWidth ? 13 : 11,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+      icon: const Icon(CupertinoIcons.videocam_fill, size: 16),
+      label: const Text(
+        'Live Scan',
+        style: TextStyle(
+          fontFamily: TimberTypography.primarySansFamily,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+    return isFullWidth ? SizedBox(width: double.infinity, child: btn) : btn;
   }
 
   /// Compact Segmented Control: Eye | Gill

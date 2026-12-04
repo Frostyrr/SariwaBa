@@ -121,3 +121,30 @@ During the first thesis defense (fish purchased ~1–2 PM, held with insufficien
 
 ### Next Planned Step (IT 109 Defense Preparation)
 Collect a clean 2-day, 4-fish mini-batch (`backend/datasets/local_collection_v3/fish_1..fish_4`, ~24–40h ambient spoilage, both Android + iPhone, indoor + bright lighting, gloved fingers + clean utensil in *both* Fresh and Not Fresh classes, holding out `fish_3` for `val` and `fish_4` as 100% unseen local eye+gill `test`), retrain Model B, re-verify Grad-CAM and `2.25x` crop padding, and update `docs/machine-learning/` and `docs/it-109/` final records once the new checkpoint is promoted.
+
+---
+
+## Session — 4 December 2026 (Afternoon, Manila Time): `local_collection_v3` Retrain (Models A & B), Unseen `fish_4` Eye+Gill Verification, and Promotion
+
+### Dataset Intake & Conversion
+- Completed `backend/datasets/local_collection_v3/` across 4 market tilapia on 3 plain trays (`fish_1_silvertray`, `fish_2_bluetray`, `fish_3_blacktray`, `fish_4_silvertray`), capturing both **Day 1 Fresh** (`763` photos, Dec 2) and **Day 3 Morning Not Fresh** (`1,025` photos, Dec 4, ~44h ambient spoilage) across Android and iPhone, indoor and outdoor lighting, with fork-opened gills in both classes (`1,788` total `.jpg` files; all `1,068` iPhone `.HEIC` files converted to `.jpg` and deleted).
+- Added `28` blue-tray non-fish hard negatives under `backend/datasets/unsupported/hard_negatives/blue_objects/` (`18` in Model A `train`, `10` strictly held out in Model A `test`).
+- Brightness audit confirmed matched `luma` between Day 1 Fresh and Day 3 Morning Not Fresh (`fish_1` Android `110.3` vs `112.2`, iPhone `140.8` vs `141.8`), confirming no overcast/dark-weather confounder.
+
+### Retraining & Promotion (`backend/datasets/local_collection/training_runs/dec04_v3_retrain/`)
+- **Model B (`model_b_v3_candidate.pth` $\rightarrow$ `backend/ml/models/sariwaba_mobilenetv3_best.pth`, SHA-256 `98e537f9...`):**
+  - `4,220` leak-free rows (`3,058` train [`1,511` Fresh / `1,547` NonFresh, incl. `fish_1` + `fish_2` + balanced YOLO crops], `772` val [public + unseen `fish_3_blacktray`], `390` leak-free public test; `fish_4_silvertray` and `local_collection_v2` kept `100%` unseen).
+  - Config: `RT-02` (`Image.draft` removed, `0.0` tensor parity), `--aug-profile robust` (color-preserving), 10 epochs, best **Epoch 7** (`val_acc = 98.32%`, `val_macro_f1 = 0.9832`, leak-free public `test_acc = 98.46%` [`384/390`, `99.07%` NF recall]).
+- **Model A (`model_a_v3_candidate/sariwaba_validator.pth` $\rightarrow$ `backend/ml/models/sariwaba_validator.pth`, `validator-4d82d069aac2`, SHA-256 `3a145ade...`):**
+  - `3,162` rows (`2,623` train [added `fish_1` + `fish_2` eyes/gills/whole/YOLO crops + `18` `blue_objects`], `250` val, `289` test [incl. `10` unseen `blue_objects`]; `fish_3` and `fish_4` kept `100%` unseen).
+  - Config: 4-class MobileNetV3-Small, `RT-02`, 10 epochs, `--min-threshold 0.85`, best **Epoch 8** (`val_macro_f1 = 0.9804`, calibrated `acceptance_threshold = 0.85`).
+- **Model C (`sariwaba_eye_detector.pt`):** Unchanged (`2.50x` `padded_crop` outperformed `2.25x` with the retrained Model B on Batch 2: `95.38%` vs `94.29%`, while both hit `100.00%` on unseen `fish_4`).
+
+### Key Before $\rightarrow$ After Improvements
+- **Unseen `fish_4_silvertray` (dark-skinned tilapia, `562` photos):**
+  - Eyes (`156`): gated accuracy **`66.92%` $\rightarrow$ `98.68%`** (`64/66` Fresh, `85/85 = 100.0%` Not Fresh); Model A accept `133/156` $\rightarrow$ `151/156`.
+  - Gills (`254`, first unseen local gill test): gated accuracy **`87.35%` $\rightarrow$ `90.08%`** (`90.28%` conf; `149/149 = 100.0%` Not Fresh); Model A accept `245/254` $\rightarrow$ `252/254`.
+  - Whole-fish $\rightarrow$ YOLO `2.50x` (`152`): **`85.82%` raw (`89.34%` conf) $\rightarrow$ `100.00%` (`149/149` raw; `148/148` conf)**.
+- **Unseen Batch 2 (`local_collection_v2`, `187` red-tray whole-fish):** Valid coverage `97.33%` $\rightarrow$ **`98.93%` (`185/187`)**; confident accuracy `93.64%` $\rightarrow$ **`95.38%` (`165/173`, `70/70 = 100%` Fresh)**.
+- **Model A Held-Out & Hard Negatives:** `0/72` (`0.0%`) test unsupported FA, `0/60` `red_cloth` FA, `0/10` `red_tray_objects` FA, `0/28` `blue_objects` FA (`0/10` unseen); held-out eye acceptance `76.70%` $\rightarrow$ **`87.38%`**, gill `93.94%` $\rightarrow$ **`96.97%`**; `fish_2` blue-tray acceptance `0–50%` $\rightarrow$ **`100.0%`**.
+- **Grad-CAM & Verification:** Grad-CAM on unseen `fish_4` confirmed direct attribution on the eyeball and gill lamellae (eliminating dark-cheek and metal-fork shortcuts); `dec_1_2026` Left Eyes reached `100%` cross-device agreement (`24/24` Android, `19/19` iPhone Fresh); `56/56` Django backend tests passed (`1.78s`); confusion matrices & `60`-request challenge sheet saved under `backend/ml/results/active_2026-12-04/` (Nov 23 backups preserved in `dec04_v3_retrain/prev_nov23_backups/`).

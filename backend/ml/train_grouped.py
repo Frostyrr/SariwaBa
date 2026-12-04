@@ -458,15 +458,20 @@ class LocalFreshnessDataset(Dataset):
         self.cache = None
         if cache_max_dim and cache_max_dim > 0:
             import io as _io
-            self.cache = []
-            for path, _target in samples:
+            from concurrent.futures import ThreadPoolExecutor as _TPE
+
+            def _load_one(item):
+                path, _target = item
                 with Image.open(path) as source:
                     img = ImageOps.exif_transpose(source).convert("RGB")
                     if max(img.size) > cache_max_dim:
                         img.thumbnail((cache_max_dim, cache_max_dim), Image.Resampling.LANCZOS)
                     buf = _io.BytesIO()
                     img.save(buf, format="JPEG", quality=95)
-                    self.cache.append(buf.getvalue())
+                    return buf.getvalue()
+
+            with _TPE(max_workers=8) as ex:
+                self.cache = list(ex.map(_load_one, samples))
 
     def __len__(self):
         return len(self.samples)

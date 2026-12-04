@@ -1,10 +1,10 @@
 # Deferred ML Retraining Backlog & Implementation Tracker
 
 - **Created / Recorded Date:** 26 November 2026 (Manila time, `UTC+8`)
-- **Last Updated:** 1 December 2026
-- **Locked Active Baseline Checkpoints (Untouched on 2026-11-26):**
-  - **Model A (Photo Checker / Supported-Input Gate):** `backend/ml/models/sariwaba_validator.pth` (`validator-f10d30ceded6`, `acceptance_threshold = 0.85`)
-  - **Model B (Freshness Classifier):** `backend/ml/models/sariwaba_mobilenetv3_best.pth` (`model_b_balanced.pth`, 2-class `Fresh` / `NonFresh`)
+- **Last Updated:** 4 December 2026
+- **Active Baseline Checkpoints (Updated on 2026-12-04):**
+  - **Model A (Photo Checker / Supported-Input Gate):** `backend/ml/models/sariwaba_validator.pth` (`validator-4d82d069aac2`, SHA-256 `3a145ade...`, `acceptance_threshold = 0.85`)
+  - **Model B (Freshness Classifier):** `backend/ml/models/sariwaba_mobilenetv3_best.pth` (`model_b_v3_candidate.pth`, SHA-256 `98e537f9...`, Epoch 7, `RT-02`, leak-free)
   - **Model C (YOLO Eye Finder):** `backend/ml/models/sariwaba_eye_detector.pt` (Day 3 `YOLOv8n`, `{0: 'fish', 1: 'eye'}`)
 
 ---
@@ -43,7 +43,7 @@ The items below **require retraining** (because changing runtime preprocessing o
 ---
 
 ### `RT-02` — Remove `Image.draft("RGB", (512, 512))` from Training Data Loaders (Audit #4)
-- **Status:** `[ ] Code Prepared (2026-12-01) — Pending Retrained Checkpoint Activation` *(Removed `Image.draft()` in `shared_dataset.py` and `train_grouped.py`, verified `0.0` train/serve tensor parity; active checkpoint unchanged pending 2-day `local_collection_v3` retrain)*
+- **Status:** `[x] Implemented / Done (2026-12-04)` *(Removed `Image.draft()` in `shared_dataset.py` and `train_grouped.py`, verified `0.0` exact train/serve tensor parity, retrained & promoted Models A and B on `local_collection_v3`)*
 - **Locations:**
   - `backend/ml/shared_dataset.py` (`load_rgb_image`, line ~301)
   - `backend/ml/train_grouped.py` (dataset loader, line ~417)
@@ -93,6 +93,6 @@ Record every completed item here in chronological order so panel reviewers and m
 | :--- | :--- | :--- | :--- | :--- |
 | `2026-11-26` | **Zero-Retraining Audit Fixes** (`#1, #2, #5, #6, #8, #9, #10 guard/UI, #11, #12` + `#3` frontend `1:1` crop mitigation) | **Implemented / Done** | Enforced Model A gate on all YOLO `eye_proposals` crops; cleared stale `selectedEyeProposalIndex` on manual/full crops; added strict ISO-BMFF `ftyp` HEIC brand validation & server `image_width`/`image_height` metadata; aligned `processBatch` with `selectedRegion` & YOLO fallback codes; locked `RoiCropperWidget` output crops to `1:1` natural-pixel squares; added web drag-and-drop `<=2048 px` canvas normalization; added `0.55` `FRESHNESS_UNCERTAIN` coin-flip floor & UI scope notice; enabled YOLO `classes=[0,1]` fish-body containment ranking + `DEVICE` + bundle locks + single-pass decode + `10 MB` RAM upload limit. Locked checkpoints (`validator-f10d30ceded6`, `model_b_balanced.pth`, `sariwaba_eye_detector.pt`) kept unchanged. | Django test suite + Flutter analyzer & widget/unit tests passed (`2026-11-26`). |
 | *Pending* | `RT-01` (Backend `_build_eval_transform` aspect-preserving resize) | Deferred (Requires Retraining) | *Update with date, new Model A & B checkpoint hashes, and test accuracy when implemented.* | *Link to `model-training-and-test-record.md` section.* |
-| *Pending* | `RT-02` (Remove `Image.draft()` in training loaders) | Deferred (Requires Retraining) | *Update with date, training run folder, and tensor-parity check when implemented.* | *Link to `model-training-and-test-record.md` section.* |
+| `2026-12-04` | `RT-02` (Remove `Image.draft()` in training loaders) + `local_collection_v3` Balanced Retrain | **Implemented / Done** | Removed `Image.draft()` in `shared_dataset.py` & `train_grouped.py` (`0.0` exact tensor parity vs runtime), added cross-split perceptual `dHash <= 6` deduplication (`908` dupes removed) & color-preserving `--aug-profile robust`. Promoted Model A (`validator-4d82d069aac2`, SHA-256 `3a145ade...`: `0/72` test unsup FA, `0/98` red/blue hard-neg FA, `87.38%` eye & `96.97%` gill accept) and Model B (SHA-256 `98e537f9...`, Ep 7: `98.46%` leak-free test, `98.68%` unseen `fish_4` eyes, `90.28%` unseen `fish_4` gills, `100.0%` unseen `fish_4` whole $\rightarrow$ YOLO, `95.38%` unseen Batch 2 red-tray). Active in `backend/ml/models/` (Nov 23 backups preserved). | `56/56` Django tests passed; confusion matrices & JSON saved in `backend/ml/results/active_2026-12-04/` & [model-training-and-test-record.md](../evaluation/model-training-and-test-record.md). |
 | *Pending* | `RT-03` (`ImageCms` Display P3 $\rightarrow$ sRGB conversion) | Deferred (Requires Retraining) | *Update with date, ICC conversion helper path, and retrained checkpoint results when implemented.* | *Link to `model-training-and-test-record.md` section.* |
 | *Pending* | `RT-04` (Multi-species gate / separate Eye & Gill heads) | Deferred (Optional Scope Expansion) | *Update with date, dataset counts, and checkpoint hashes if scope expands.* | *Link to `model-training-and-test-record.md` section.* |

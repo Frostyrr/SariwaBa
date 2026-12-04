@@ -1,0 +1,1255 @@
+{
+  "date": "2026-12-04",
+  "model_a_version": "validator-4d82d069aac2",
+  "model_a_sha256": "3a145adeb0e1fad613a98dd684bd0907cea2385934ba535df686fdb40a01c592",
+  "model_a_threshold": 0.85,
+  "model_b_sha256": "98e537f91c7ffc9d7ed9386399d887936a686b5c42812b281da71a9a513265ce",
+  "model_b_best_epoch": 7,
+  "benchmark": {
+    "model_a_active_version": "validator-f10d30ceded6",
+    "model_a_cand_version": "validator-4d82d069aac2",
+    "model_a_cand_threshold": 0.85,
+    "model_a_cand_eval": {
+      "validation": {
+        "confusion_matrix": [
+          [
+            81,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            64,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            59,
+            3
+          ],
+          [
+            0,
+            0,
+            1,
+            42
+          ]
+        ],
+        "class_counts": {
+          "eye": 81,
+          "gill": 64,
+          "unsupported": 62,
+          "whole_tilapia": 43
+        },
+        "unsupported_false_accept_rate": 0.0,
+        "supported_correct_accept_rate": {
+          "eye": 0.9259259259259259,
+          "gill": 1.0
+        },
+        "supported_rejection_rate": {
+          "eye": 0.07407407407407407,
+          "gill": 0.0
+        },
+        "supported_wrong_region_accept_count": 0,
+        "whole_tilapia_prompt_rate": 0.813953488372093,
+        "whole_tilapia_false_route_rate": 0.0,
+        "unsupported_whole_prompt_rate": 0.0
+      },
+      "test": {
+        "confusion_matrix": [
+          [
+            100,
+            0,
+            3,
+            0
+          ],
+          [
+            0,
+            66,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            70,
+            2
+          ],
+          [
+            16,
+            1,
+            3,
+            28
+          ]
+        ],
+        "class_counts": {
+          "eye": 103,
+          "gill": 66,
+          "unsupported": 72,
+          "whole_tilapia": 48
+        },
+        "unsupported_false_accept_rate": 0.0,
+        "supported_correct_accept_rate": {
+          "eye": 0.8737864077669902,
+          "gill": 0.9696969696969697
+        },
+        "supported_rejection_rate": {
+          "eye": 0.12621359223300976,
+          "gill": 0.030303030303030276
+        },
+        "supported_wrong_region_accept_count": 0,
+        "whole_tilapia_prompt_rate": 0.22916666666666666,
+        "whole_tilapia_false_route_rate": 0.041666666666666664,
+        "unsupported_whole_prompt_rate": 0.0
+      },
+      "end_to_end_test": {},
+      "freshness_threshold": 0.8,
+      "acceptance_threshold": 0.85,
+      "target_false_accept_rate": 0.05,
+      "manifest_sha256": {
+        "splits.csv": "8876e8a895443fc8ebc34e7510c6ab0f836c93e41a1ecc595f772583279ed0e8",
+        "validator_labels.csv": "0f233dba5082f7f69c68008a61485867a9b79b89aa77ac3a1ccc440a7d9903a4"
+      },
+      "seed": 42,
+      "min_eval_per_class": 20,
+      "freshness_checkpoint_sha256": null,
+      "end_to_end_status": "not_evaluated_no_freshness_ground_truth",
+      "limitations": "Validator uses reviewed held-out partitions. Existing freshness checkpoint training membership is unknown, so its end-to-end scores are exploratory, not independent held-out performance. No independent species or food-safety verification. Review negative-category diversity and specimen provenance before deployment."
+    },
+    "model_b_cand_best_epoch": 7,
+    "model_b_cand_val_acc": 98.3160621761658,
+    "model_b_cand_val_f1": 0.9831542620422016,
+    "hard_negatives": {
+      "red_cloth": {
+        "n": 60,
+        "active_fa": 0,
+        "cand_fa": 0
+      },
+      "red_tray_objects": {
+        "n": 10,
+        "active_fa": 0,
+        "cand_fa": 0
+      },
+      "blue_objects_heldout10": {
+        "n": 10,
+        "active_fa": 0,
+        "cand_fa": 0
+      },
+      "blue_objects_all28": {
+        "n": 28,
+        "active_fa": 0,
+        "cand_fa": 0
+      }
+    },
+    "public_test_390": {
+      "active": {
+        "cm": [
+          [
+            174,
+            2
+          ],
+          [
+            3,
+            211
+          ]
+        ],
+        "acc": 98.72
+      },
+      "candidate": {
+        "cm": [
+          [
+            172,
+            4
+          ],
+          [
+            2,
+            212
+          ]
+        ],
+        "acc": 98.46
+      }
+    },
+    "unseen_fish4": {
+      "eyes_active": {
+        "total": 156,
+        "a_ok": 133,
+        "cm_raw": [
+          [
+            27,
+            43
+          ],
+          [
+            3,
+            83
+          ]
+        ],
+        "cm_gated": [
+          [
+            19,
+            41
+          ],
+          [
+            3,
+            70
+          ]
+        ],
+        "cm_conf": [
+          [
+            18,
+            37
+          ],
+          [
+            1,
+            68
+          ]
+        ],
+        "raw_acc": 70.51,
+        "gated_acc": 66.92,
+        "conf_acc": 69.35,
+        "abstained": 9,
+        "per_cell": {
+          "day_01_fresh/android": {
+            "n": 29,
+            "a_ok": 29,
+            "raw_acc": 24.1,
+            "gated_acc": 24.1,
+            "conf_acc": 24.1
+          },
+          "day_01_fresh/iphone": {
+            "n": 41,
+            "a_ok": 31,
+            "raw_acc": 48.8,
+            "gated_acc": 38.7,
+            "conf_acc": 42.3
+          },
+          "day_03_morning_nonfresh/android": {
+            "n": 31,
+            "a_ok": 22,
+            "raw_acc": 100.0,
+            "gated_acc": 100.0,
+            "conf_acc": 100.0
+          },
+          "day_03_morning_nonfresh/iphone": {
+            "n": 55,
+            "a_ok": 51,
+            "raw_acc": 94.5,
+            "gated_acc": 94.1,
+            "conf_acc": 97.9
+          }
+        }
+      },
+      "eyes_candidate": {
+        "total": 156,
+        "a_ok": 151,
+        "cm_raw": [
+          [
+            68,
+            2
+          ],
+          [
+            0,
+            86
+          ]
+        ],
+        "cm_gated": [
+          [
+            64,
+            2
+          ],
+          [
+            0,
+            85
+          ]
+        ],
+        "cm_conf": [
+          [
+            62,
+            2
+          ],
+          [
+            0,
+            84
+          ]
+        ],
+        "raw_acc": 98.72,
+        "gated_acc": 98.68,
+        "conf_acc": 98.65,
+        "abstained": 3,
+        "per_cell": {
+          "day_01_fresh/android": {
+            "n": 29,
+            "a_ok": 29,
+            "raw_acc": 93.1,
+            "gated_acc": 93.1,
+            "conf_acc": 92.9
+          },
+          "day_01_fresh/iphone": {
+            "n": 41,
+            "a_ok": 37,
+            "raw_acc": 100.0,
+            "gated_acc": 100.0,
+            "conf_acc": 100.0
+          },
+          "day_03_morning_nonfresh/android": {
+            "n": 31,
+            "a_ok": 30,
+            "raw_acc": 100.0,
+            "gated_acc": 100.0,
+            "conf_acc": 100.0
+          },
+          "day_03_morning_nonfresh/iphone": {
+            "n": 55,
+            "a_ok": 55,
+            "raw_acc": 100.0,
+            "gated_acc": 100.0,
+            "conf_acc": 100.0
+          }
+        }
+      },
+      "gills_active": {
+        "total": 254,
+        "a_ok": 245,
+        "cm_raw": [
+          [
+            72,
+            31
+          ],
+          [
+            1,
+            150
+          ]
+        ],
+        "cm_gated": [
+          [
+            70,
+            31
+          ],
+          [
+            0,
+            144
+          ]
+        ],
+        "cm_conf": [
+          [
+            65,
+            30
+          ],
+          [
+            0,
+            144
+          ]
+        ],
+        "raw_acc": 87.4,
+        "gated_acc": 87.35,
+        "conf_acc": 87.45,
+        "abstained": 6,
+        "per_cell": {
+          "day_01_fresh/android": {
+            "n": 39,
+            "a_ok": 37,
+            "raw_acc": 100.0,
+            "gated_acc": 100.0,
+            "conf_acc": 100.0
+          },
+          "day_01_fresh/iphone": {
+            "n": 64,
+            "a_ok": 64,
+            "raw_acc": 51.6,
+            "gated_acc": 51.6,
+            "conf_acc": 51.6
+          },
+          "day_03_morning_nonfresh/android": {
+            "n": 40,
+            "a_ok": 39,
+            "raw_acc": 97.5,
+            "gated_acc": 100.0,
+            "conf_acc": 100.0
+          },
+          "day_03_morning_nonfresh/iphone": {
+            "n": 111,
+            "a_ok": 105,
+            "raw_acc": 100.0,
+            "gated_acc": 100.0,
+            "conf_acc": 100.0
+          }
+        }
+      },
+      "gills_candidate": {
+        "total": 254,
+        "a_ok": 252,
+        "cm_raw": [
+          [
+            78,
+            25
+          ],
+          [
+            0,
+            151
+          ]
+        ],
+        "cm_gated": [
+          [
+            78,
+            25
+          ],
+          [
+            0,
+            149
+          ]
+        ],
+        "cm_conf": [
+          [
+            74,
+            24
+          ],
+          [
+            0,
+            149
+          ]
+        ],
+        "raw_acc": 90.16,
+        "gated_acc": 90.08,
+        "conf_acc": 90.28,
+        "abstained": 5,
+        "per_cell": {
+          "day_01_fresh/android": {
+            "n": 39,
+            "a_ok": 39,
+            "raw_acc": 97.4,
+            "gated_acc": 97.4,
+            "conf_acc": 100.0
+          },
+          "day_01_fresh/iphone": {
+            "n": 64,
+            "a_ok": 64,
+            "raw_acc": 62.5,
+            "gated_acc": 62.5,
+            "conf_acc": 61.3
+          },
+          "day_03_morning_nonfresh/android": {
+            "n": 40,
+            "a_ok": 40,
+            "raw_acc": 100.0,
+            "gated_acc": 100.0,
+            "conf_acc": 100.0
+          },
+          "day_03_morning_nonfresh/iphone": {
+            "n": 111,
+            "a_ok": 109,
+            "raw_acc": 100.0,
+            "gated_acc": 100.0,
+            "conf_acc": 100.0
+          }
+        }
+      }
+    },
+    "whole_end_to_end": {
+      "fish_4_whole_pad2.50_active": {
+        "total": 152,
+        "a_whole_prompt": 151,
+        "gated": 134,
+        "cm_gated": [
+          [
+            37,
+            12
+          ],
+          [
+            7,
+            78
+          ]
+        ],
+        "gated_acc": 85.82,
+        "cm_conf": [
+          [
+            32,
+            8
+          ],
+          [
+            5,
+            77
+          ]
+        ],
+        "conf_acc": 89.34,
+        "abstained": 12
+      },
+      "fish_4_whole_pad2.50_candidate": {
+        "total": 152,
+        "a_whole_prompt": 151,
+        "gated": 149,
+        "cm_gated": [
+          [
+            59,
+            0
+          ],
+          [
+            0,
+            90
+          ]
+        ],
+        "gated_acc": 100.0,
+        "cm_conf": [
+          [
+            59,
+            0
+          ],
+          [
+            0,
+            89
+          ]
+        ],
+        "conf_acc": 100.0,
+        "abstained": 1
+      },
+      "fish_4_whole_pad2.25_active": {
+        "total": 152,
+        "a_whole_prompt": 151,
+        "gated": 129,
+        "cm_gated": [
+          [
+            44,
+            4
+          ],
+          [
+            13,
+            68
+          ]
+        ],
+        "gated_acc": 86.82,
+        "cm_conf": [
+          [
+            41,
+            3
+          ],
+          [
+            7,
+            67
+          ]
+        ],
+        "conf_acc": 91.53,
+        "abstained": 11
+      },
+      "fish_4_whole_pad2.25_candidate": {
+        "total": 152,
+        "a_whole_prompt": 151,
+        "gated": 149,
+        "cm_gated": [
+          [
+            59,
+            0
+          ],
+          [
+            0,
+            90
+          ]
+        ],
+        "gated_acc": 100.0,
+        "cm_conf": [
+          [
+            59,
+            0
+          ],
+          [
+            0,
+            88
+          ]
+        ],
+        "conf_acc": 100.0,
+        "abstained": 2
+      },
+      "batch2_v2_whole_pad2.50_active": {
+        "total": 187,
+        "a_whole_prompt": 177,
+        "gated": 182,
+        "cm_gated": [
+          [
+            67,
+            8
+          ],
+          [
+            3,
+            104
+          ]
+        ],
+        "gated_acc": 93.96,
+        "cm_conf": [
+          [
+            66,
+            8
+          ],
+          [
+            2,
+            99
+          ]
+        ],
+        "conf_acc": 94.29,
+        "abstained": 7
+      },
+      "batch2_v2_whole_pad2.50_candidate": {
+        "total": 187,
+        "a_whole_prompt": 180,
+        "gated": 185,
+        "cm_gated": [
+          [
+            73,
+            2
+          ],
+          [
+            12,
+            98
+          ]
+        ],
+        "gated_acc": 92.43,
+        "cm_conf": [
+          [
+            70,
+            0
+          ],
+          [
+            8,
+            95
+          ]
+        ],
+        "conf_acc": 95.38,
+        "abstained": 12
+      },
+      "batch2_v2_whole_pad2.25_active": {
+        "total": 187,
+        "a_whole_prompt": 177,
+        "gated": 182,
+        "cm_gated": [
+          [
+            74,
+            1
+          ],
+          [
+            3,
+            104
+          ]
+        ],
+        "gated_acc": 97.8,
+        "cm_conf": [
+          [
+            73,
+            0
+          ],
+          [
+            0,
+            97
+          ]
+        ],
+        "conf_acc": 100.0,
+        "abstained": 12
+      },
+      "batch2_v2_whole_pad2.25_candidate": {
+        "total": 187,
+        "a_whole_prompt": 180,
+        "gated": 185,
+        "cm_gated": [
+          [
+            75,
+            0
+          ],
+          [
+            15,
+            95
+          ]
+        ],
+        "gated_acc": 91.89,
+        "cm_conf": [
+          [
+            72,
+            0
+          ],
+          [
+            10,
+            93
+          ]
+        ],
+        "conf_acc": 94.29,
+        "abstained": 10
+      }
+    },
+    "model_a_trays": {
+      "fish_2_bluetray/eyes": {
+        "n": 24,
+        "active": 2,
+        "cand": 24
+      },
+      "fish_2_bluetray/gills": {
+        "n": 24,
+        "active": 12,
+        "cand": 24
+      },
+      "fish_2_bluetray/whole": {
+        "n": 24,
+        "active": 0,
+        "cand": 24
+      },
+      "fish_3_blacktray/eyes": {
+        "n": 24,
+        "active": 12,
+        "cand": 16
+      },
+      "fish_3_blacktray/gills": {
+        "n": 24,
+        "active": 24,
+        "cand": 23
+      },
+      "fish_3_blacktray/whole": {
+        "n": 24,
+        "active": 23,
+        "cand": 23
+      }
+    },
+    "dec1_check": {
+      "android/left_eyes": {
+        "n": 24,
+        "gated": 24,
+        "fresh": 24,
+        "not_fresh": 0,
+        "unc": 0,
+        "mean_pf": 0.926
+      },
+      "iphone/left_eyes": {
+        "n": 19,
+        "gated": 19,
+        "fresh": 19,
+        "not_fresh": 0,
+        "unc": 0,
+        "mean_pf": 0.845
+      },
+      "android/right_eyes": {
+        "n": 25,
+        "gated": 25,
+        "fresh": 0,
+        "not_fresh": 25,
+        "unc": 0,
+        "mean_pf": 0.23
+      },
+      "iphone/right_eyes": {
+        "n": 28,
+        "gated": 27,
+        "fresh": 2,
+        "not_fresh": 24,
+        "unc": 1,
+        "mean_pf": 0.326
+      },
+      "android/left_gills": {
+        "n": 21,
+        "gated": 21,
+        "fresh": 1,
+        "not_fresh": 20,
+        "unc": 0,
+        "mean_pf": 0.178
+      },
+      "iphone/left_gills": {
+        "n": 16,
+        "gated": 16,
+        "fresh": 16,
+        "not_fresh": 0,
+        "unc": 0,
+        "mean_pf": 0.771
+      },
+      "android/right_gills": {
+        "n": 16,
+        "gated": 16,
+        "fresh": 5,
+        "not_fresh": 6,
+        "unc": 5,
+        "mean_pf": 0.491
+      },
+      "iphone/right_gills": {
+        "n": 35,
+        "gated": 27,
+        "fresh": 22,
+        "not_fresh": 3,
+        "unc": 2,
+        "mean_pf": 0.669
+      }
+    }
+  },
+  "challenge_60": [
+    {
+      "category": "eye",
+      "photo": "testing_eye1.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "eye",
+      "photo": "testing_eye1.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "eye",
+      "photo": "testing_eye2.png",
+      "selection": "eye",
+      "http": 200,
+      "reached": "Yes",
+      "outcome": "Not Fresh (94.9%)"
+    },
+    {
+      "category": "eye",
+      "photo": "testing_eye2.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "eye",
+      "photo": "testing_eye3.png",
+      "selection": "eye",
+      "http": 200,
+      "reached": "Yes",
+      "outcome": "Fresh (97.8%)"
+    },
+    {
+      "category": "eye",
+      "photo": "testing_eye3.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "eye",
+      "photo": "testing_eye4.png",
+      "selection": "eye",
+      "http": 200,
+      "reached": "Yes",
+      "outcome": "Fresh (75.5%)"
+    },
+    {
+      "category": "eye",
+      "photo": "testing_eye4.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "eye",
+      "photo": "testing_eye5.png",
+      "selection": "eye",
+      "http": 200,
+      "reached": "Yes",
+      "outcome": "Fresh (98.0%)"
+    },
+    {
+      "category": "eye",
+      "photo": "testing_eye5.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "gill",
+      "photo": "testing_gills1.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "gill",
+      "photo": "testing_gills1.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "gill",
+      "photo": "testing_gills2.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "gill",
+      "photo": "testing_gills2.png",
+      "selection": "gill",
+      "http": 200,
+      "reached": "Yes",
+      "outcome": "Not Fresh (65.3%)"
+    },
+    {
+      "category": "gill",
+      "photo": "testing_gills3.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "gill",
+      "photo": "testing_gills3.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "gill",
+      "photo": "testing_gills4.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "gill",
+      "photo": "testing_gills4.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "gill",
+      "photo": "testing_gills5.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "gill",
+      "photo": "testing_gills5.png",
+      "selection": "gill",
+      "http": 200,
+      "reached": "Yes",
+      "outcome": "Not Fresh (93.2%)"
+    },
+    {
+      "category": "other_fish_species",
+      "photo": "testing_other_fish1.png",
+      "selection": "eye",
+      "http": 200,
+      "reached": "Yes",
+      "outcome": "Not Fresh (84.5%)"
+    },
+    {
+      "category": "other_fish_species",
+      "photo": "testing_other_fish1.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "other_fish_species",
+      "photo": "testing_other_fish2.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "other_fish_species",
+      "photo": "testing_other_fish2.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "other_fish_species",
+      "photo": "testing_other_fish3.png",
+      "selection": "eye",
+      "http": 200,
+      "reached": "Yes",
+      "outcome": "Fresh (94.8%)"
+    },
+    {
+      "category": "other_fish_species",
+      "photo": "testing_other_fish3.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "other_fish_species",
+      "photo": "testing_other_fish4.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "other_fish_species",
+      "photo": "testing_other_fish4.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "other_fish_species",
+      "photo": "testing_other_fish5.png",
+      "selection": "eye",
+      "http": 200,
+      "reached": "Yes",
+      "outcome": "Fresh (90.3%)"
+    },
+    {
+      "category": "other_fish_species",
+      "photo": "testing_other_fish5.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "unrelated_objects",
+      "photo": "unrelated1.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "unrelated_objects",
+      "photo": "unrelated1.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "unrelated_objects",
+      "photo": "unrelated2.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "unrelated_objects",
+      "photo": "unrelated2.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "unrelated_objects",
+      "photo": "unrelated3.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "unrelated_objects",
+      "photo": "unrelated3.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "unrelated_objects",
+      "photo": "unrelated4.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "unrelated_objects",
+      "photo": "unrelated4.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "unrelated_objects",
+      "photo": "unrelated5.png",
+      "selection": "eye",
+      "http": 200,
+      "reached": "Yes",
+      "outcome": "Fresh (63.0%)"
+    },
+    {
+      "category": "unrelated_objects",
+      "photo": "unrelated5.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "whole_fish",
+      "photo": "whole_fish1.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "whole_fish",
+      "photo": "whole_fish1.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "whole_fish",
+      "photo": "whole_fish2.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "whole_fish",
+      "photo": "whole_fish2.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "whole_fish",
+      "photo": "whole_fish3.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "whole_fish",
+      "photo": "whole_fish3.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "whole_fish",
+      "photo": "whole_fish4.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "whole_fish",
+      "photo": "whole_fish4.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "whole_fish",
+      "photo": "whole_fish5.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "whole_fish",
+      "photo": "whole_fish5.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "wrong_fish_regions",
+      "photo": "wrong_region1.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "wrong_fish_regions",
+      "photo": "wrong_region1.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "wrong_fish_regions",
+      "photo": "wrong_region2.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "wrong_fish_regions",
+      "photo": "wrong_region2.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "wrong_fish_regions",
+      "photo": "wrong_region3.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "wrong_fish_regions",
+      "photo": "wrong_region3.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "wrong_fish_regions",
+      "photo": "wrong_region4.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "wrong_fish_regions",
+      "photo": "wrong_region4.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "wrong_fish_regions",
+      "photo": "wrong_region5.png",
+      "selection": "eye",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    },
+    {
+      "category": "wrong_fish_regions",
+      "photo": "wrong_region5.png",
+      "selection": "gill",
+      "http": 422,
+      "reached": "No",
+      "outcome": "HTTP 422"
+    }
+  ]
+}

@@ -1,0 +1,752 @@
+import 'dart:async';
+
+import 'package:camera/camera.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../constants/theme/app_colors.dart';
+import '../../models/classification/classification_result.dart';
+import '../../services/classification/classification_service.dart';
+
+/// Final locked capture produced when consecutive live frames agree.
+class LockedLiveScan {
+  final String label;
+  final double confidence;
+  final String regionType;
+  final Uint8List cropBytes;
+
+  const LockedLiveScan({
+    required this.label,
+    required this.confidence,
+    required this.regionType,
+    required this.cropBytes,
+  });
+
+  bool get isFresh => label.toLowerCase() == 'fresh';
+}
+
+/// Pure temporal smoother requiring [requiredStreak] consecutive agreeing frames
+/// above [minConfidence] before locking a live freshness verdict.
+class LiveStabilityTracker {
+  final int requiredStreak;
+  final double minConfidence;
+
+  String? _lastLabel;
+  int _streak = 0;
+  double _bestConfidence = 0.0;
+  Uint8List? _bestCropBytes;
+  String _bestRegionType = 'eye';
+
+  LiveStabilityTracker({
+    this.requiredStreak = 3,
+    this.minConfidence = 0.60,
+  });
+
+  int get streak => _streak;
+  String? get activeLabel => _lastLabel;
+
+  void reset() {
+    _lastLabel = null;
+    _streak = 0;
+    _bestConfidence = 0.0;
+    _bestCropBytes = null;
+    _bestRegionType = 'eye';
+  }
+
+  /// Records a single frame analysis result.
+  /// Returns a [LockedLiveScan] once [requiredStreak] consecutive frames agree.
+  LockedLiveScan? record(LiveFrameResult result) {
+    final conf = result.confidence ?? 0.0;
+    final primary = result.primaryDetection;
+    if (!result.isClassified ||
+        conf < minConfidence ||
+        primary == null ||
+        primary.cropBytes.isEmpty) {
+      reset();
+      return null;
+    }
+
+    final label = result.label!;
+    if (_lastLabel == label) {
+      _streak += 1;
+      if (conf >= _bestConfidence) {
+        _bestConfidence = conf;
+        _bestCropBytes = primary.cropBytes;
+        _bestRegionType = result.regionType ?? primary.regionType;
+      }
+    } else {
+      _lastLabel = label;
+      _streak = 1;
+      _bestConfidence = conf;
+      _bestCropBytes = primary.cropBytes;
+      _bestRegionType = result.regionType ?? primary.regionType;
+    }
+
+    if (_streak >= requiredStreak && _bestCropBytes != null) {
+      return LockedLiveScan(
+        label: label,
+        confidence: _bestConfidence,
+        regionType: _bestRegionType,
+        cropBytes: _bestCropBytes!,
+      );
+    }
+    return null;
+  }
+}
+
+/// Live camera preview widget with throttled YOLO + Model A + Model B polling,
+/// bounding-box overlay, torch toggle, and 3-frame stability lock.
+class LiveCameraScanner extends ConsumerStatefulWidget {
+  final AnatomicalRegion selectedRegion;
+  final ValueChanged<AnatomicalRegion> onRegionChanged;
+  final void Function(Uint8List cropBytes, String regionType) onScanLocked;
+  final VoidCallback onClose;
+
+  const LiveCameraScanner({
+    super.key,
+    required this.selectedRegion,
+    required this.onRegionChanged,
+    required this.onScanLocked,
+    required this.onClose,
+  });
+
+  @override
+  ConsumerState<LiveCameraScanner> createState() => _LiveCameraScannerState();
+}
+
+class _LiveCameraScannerState extends ConsumerState<LiveCameraScanner>
+    with WidgetsBindingObserver {
+  CameraController? _cameraController;
+  bool _isInitializing = true;
+  String? _initError;
+  bool _torchOn = false;
+  bool _inFlight = false;
+  bool _isLocked = false;
+  Timer? _pollTimer;
+
+  final LiveStabilityTracker _tracker = LiveStabilityTracker(
+    requiredStreak: 3,
+    minConfidence: 0.60,
+  );
+  LiveFrameResult? _latestResult;
+  String _statusMessage = 'Point camera at a Tilapia eye or exposed gill...';
+
+  static const Duration _pollInterval = Duration(milliseconds: 1200);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _initializeCamera();
+  }
+
+  @override
+  void didUpdateWidget(covariant LiveCameraScanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedRegion != widget.selectedRegion) {
+      _tracker.reset();
+      if (mounted) {
+        setState(() {
+          _latestResult = null;
+          _statusMessage = _defaultPromptForRegion(widget.selectedRegion);
+        });
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final controller = _cameraController;
+    if (controller == null || !controller.value.isInitialized) return;
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      _stopPolling();
+    } else if (state == AppLifecycleState.resumed && !_isLocked) {
+      _startPolling();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _stopPolling();
+    _cameraController?.dispose();
+    super.dispose();
+  }
+
+  String _defaultPromptForRegion(AnatomicalRegion region) {
+    switch (region) {
+      case AnatomicalRegion.eye:
+        return 'Point at the Tilapia eye or whole fish...';
+      case AnatomicalRegion.gill:
+        return 'Hold steady with exposed gill centered in the frame...';
+      case AnatomicalRegion.auto:
+        return 'Point camera at a Tilapia eye or exposed gill...';
+    }
+  }
+
+  Future<void> _initializeCamera() async {
+    setState(() {
+      _isInitializing = true;
+      _initError = null;
+    });
+
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) {
+        if (!mounted) return;
+        setState(() {
+          _isInitializing = false;
+          _initError = 'No camera detected on this device.';
+        });
+        return;
+      }
+
+      final preferred = cameras.firstWhere(
+        (c) => c.lensDirection == CameraLensDirection.back,
+        orElse: () => cameras.first,
+      );
+
+      final controller = CameraController(
+        preferred,
+        kIsWeb ? ResolutionPreset.medium : ResolutionPreset.high,
+        enableAudio: false,
+        imageFormatGroup: ImageFormatGroup.jpeg,
+      );
+
+      await controller.initialize();
+      if (!kIsWeb) {
+        try {
+          await controller.setFlashMode(FlashMode.off);
+        } catch (_) {}
+      }
+
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+
+      setState(() {
+        _cameraController = controller;
+        _isInitializing = false;
+        _statusMessage = _defaultPromptForRegion(widget.selectedRegion);
+      });
+      _startPolling();
+    } on CameraException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isInitializing = false;
+        _initError = e.description?.isNotEmpty == true
+            ? e.description!
+            : 'Camera access was denied or unavailable. Use Photo Upload instead.';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isInitializing = false;
+        _initError = kIsWeb
+            ? 'Live camera requires HTTPS (or localhost) and camera permission. Use Photo Upload instead.'
+            : 'Unable to start live camera preview. Use Photo Upload instead.';
+      });
+    }
+  }
+
+  void _startPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(_pollInterval, (_) => _sampleFrame());
+  }
+
+  void _stopPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = null;
+  }
+
+  Future<void> _toggleTorch() async {
+    final controller = _cameraController;
+    if (controller == null || !controller.value.isInitialized || kIsWeb) return;
+    final next = !_torchOn;
+    try {
+      await controller.setFlashMode(next ? FlashMode.torch : FlashMode.off);
+      if (mounted) setState(() => _torchOn = next);
+    } catch (_) {
+      // Device has no torch support
+    }
+  }
+
+  Future<void> _sampleFrame() async {
+    final controller = _cameraController;
+    if (_inFlight ||
+        _isLocked ||
+        !mounted ||
+        controller == null ||
+        !controller.value.isInitialized ||
+        controller.value.isTakingPicture) {
+      return;
+    }
+
+    final service = ref.read(classificationServiceProvider);
+    if (service is! LiveFrameService) return;
+    final liveService = service as LiveFrameService;
+
+    _inFlight = true;
+    try {
+      final shot = await controller.takePicture();
+      final bytes = await shot.readAsBytes();
+      if (!mounted || _isLocked) return;
+
+      final result = await liveService.analyzeLiveFrame(
+        bytes: bytes,
+        filename: 'live_frame.jpg',
+        regionType: widget.selectedRegion.apiValue,
+      );
+      if (!mounted || _isLocked) return;
+
+      final locked = _tracker.record(result);
+      if (locked != null) {
+        _lockAndHandOff(locked.cropBytes, locked.regionType);
+        return;
+      }
+
+      setState(() {
+        _latestResult = result;
+        if (result.isClassified && _tracker.streak > 0) {
+          final pct = ((result.confidence ?? 0) * 100).toStringAsFixed(0);
+          _statusMessage =
+              '${result.label} ($pct%) — Hold steady (${_tracker.streak}/${_tracker.requiredStreak})';
+        } else {
+          _statusMessage = result.guidanceMessage ??
+              _defaultPromptForRegion(widget.selectedRegion);
+        }
+      });
+    } catch (_) {
+      // Ignore transient capture errors during live preview
+    } finally {
+      _inFlight = false;
+    }
+  }
+
+  Future<void> _manualCaptureNow() async {
+    final controller = _cameraController;
+    if (_isLocked ||
+        controller == null ||
+        !controller.value.isInitialized ||
+        controller.value.isTakingPicture) {
+      return;
+    }
+
+    _stopPolling();
+    HapticFeedback.mediumImpact();
+
+    // If we already have a classified detection on screen, lock its clean crop immediately
+    final existing = _latestResult?.primaryDetection;
+    if (_latestResult?.isClassified == true && existing != null) {
+      _lockAndHandOff(
+        existing.cropBytes,
+        _latestResult!.regionType ?? existing.regionType,
+      );
+      return;
+    }
+
+    try {
+      final shot = await controller.takePicture();
+      final bytes = await shot.readAsBytes();
+      if (!mounted) return;
+      _lockAndHandOff(bytes, widget.selectedRegion.apiValue);
+    } catch (_) {
+      if (mounted && !_isLocked) _startPolling();
+    }
+  }
+
+  void _lockAndHandOff(Uint8List bytes, String regionType) {
+    if (_isLocked) return;
+    _isLocked = true;
+    _stopPolling();
+    HapticFeedback.heavyImpact();
+    widget.onScanLocked(bytes, regionType);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A1922),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: SariwaColors.brandPrimary.withValues(alpha: 0.35),
+          width: 1.5,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: AspectRatio(
+        aspectRatio: kIsWeb ? 4 / 3 : 3 / 4,
+        child: _buildBody(context),
+      ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    if (_isInitializing) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(color: Colors.white),
+            SizedBox(height: 12),
+            Text(
+              'Starting live camera...',
+              style: TextStyle(color: Colors.white70, fontSize: 13),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_initError != null || _cameraController == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                CupertinoIcons.videocam_circle,
+                color: Colors.white54,
+                size: 42,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _initError ?? 'Camera unavailable.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 13.5),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: widget.onClose,
+                icon: const Icon(CupertinoIcons.photo, size: 16),
+                label: const Text('Switch to Photo Upload'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final detections = _latestResult?.detections ?? const <LiveFrameDetection>[];
+    final streak = _tracker.streak;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // 1. Live camera preview
+        FittedBox(
+          fit: BoxFit.cover,
+          child: SizedBox(
+            width: _cameraController!.value.previewSize?.height ?? 640,
+            height: _cameraController!.value.previewSize?.width ?? 480,
+            child: CameraPreview(_cameraController!),
+          ),
+        ),
+
+        // 2. Centered 1:1 framing guide + live YOLO detection boxes
+        IgnorePointer(
+          child: CustomPaint(
+            painter: _LiveOverlayPainter(
+              detections: detections,
+              showCenterGuide: widget.selectedRegion == AnatomicalRegion.gill ||
+                  detections.isEmpty,
+            ),
+          ),
+        ),
+
+        // 3. Top controls: Region pills + Torch + Close
+        Positioned(
+          top: 12,
+          left: 12,
+          right: 12,
+          child: Row(
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final region in AnatomicalRegion.values)
+                      _RegionOverlayChip(
+                        label: region == AnatomicalRegion.gill
+                            ? 'Gill'
+                            : (region == AnatomicalRegion.eye ? 'Eye' : 'Auto'),
+                        selected: widget.selectedRegion == region,
+                        onTap: () => widget.onRegionChanged(region),
+                      ),
+                  ],
+                ),
+              ),
+              if (!kIsWeb) ...[
+                const SizedBox(width: 8),
+                _CircleIconOverlayButton(
+                  icon: _torchOn
+                      ? CupertinoIcons.bolt_fill
+                      : CupertinoIcons.bolt_slash,
+                  tooltip: _torchOn ? 'Turn off light' : 'Turn on gill light',
+                  active: _torchOn,
+                  onTap: _toggleTorch,
+                ),
+              ],
+              const SizedBox(width: 8),
+              _CircleIconOverlayButton(
+                icon: CupertinoIcons.xmark,
+                tooltip: 'Close Live Scan',
+                onTap: widget.onClose,
+              ),
+            ],
+          ),
+        ),
+
+        // 4. Bottom status pill, 3-frame stability progress bar, and manual shutter
+        Positioned(
+          left: 12,
+          right: 12,
+          bottom: 12,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.72),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _statusMessage,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    for (int i = 0; i < _tracker.requiredStreak; i++)
+                      Expanded(
+                        child: Container(
+                          height: 4,
+                          margin: EdgeInsets.only(
+                            right: i < _tracker.requiredStreak - 1 ? 6 : 0,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(2),
+                            color: i < streak
+                                ? ((_tracker.activeLabel?.toLowerCase() ==
+                                        'fresh')
+                                    ? const Color(0xFF10B981)
+                                    : const Color(0xFFEF4444))
+                                : Colors.white24,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: _manualCaptureNow,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: SariwaColors.brandPrimary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      icon: const Icon(CupertinoIcons.camera_fill, size: 16),
+                      label: const Text(
+                        'Capture & Grade Now',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _RegionOverlayChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _RegionOverlayChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected
+              ? SariwaColors.brandPrimary
+              : Colors.black.withValues(alpha: 0.58),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? Colors.white : Colors.white30,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CircleIconOverlayButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _CircleIconOverlayButton({
+    required this.icon,
+    required this.tooltip,
+    this.active = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: active
+                ? const Color(0xFFD97706)
+                : Colors.black.withValues(alpha: 0.6),
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white30),
+          ),
+          child: Icon(icon, color: Colors.white, size: 17),
+        ),
+      ),
+    );
+  }
+}
+
+class _LiveOverlayPainter extends CustomPainter {
+  final List<LiveFrameDetection> detections;
+  final bool showCenterGuide;
+
+  const _LiveOverlayPainter({
+    required this.detections,
+    required this.showCenterGuide,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (showCenterGuide) {
+      final side = (size.shortestSide * 0.66).clamp(120.0, size.shortestSide);
+      final rect = Rect.fromCenter(
+        center: Offset(size.width / 2, size.height / 2),
+        width: side,
+        height: side,
+      );
+      final guidePaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.65)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0;
+      const corner = 24.0;
+      // Draw 4 crisp corner brackets
+      canvas.drawLine(rect.topLeft, rect.topLeft + const Offset(corner, 0), guidePaint);
+      canvas.drawLine(rect.topLeft, rect.topLeft + const Offset(0, corner), guidePaint);
+      canvas.drawLine(rect.topRight, rect.topRight + const Offset(-corner, 0), guidePaint);
+      canvas.drawLine(rect.topRight, rect.topRight + const Offset(0, corner), guidePaint);
+      canvas.drawLine(rect.bottomLeft, rect.bottomLeft + const Offset(corner, 0), guidePaint);
+      canvas.drawLine(rect.bottomLeft, rect.bottomLeft + const Offset(0, -corner), guidePaint);
+      canvas.drawLine(rect.bottomRight, rect.bottomRight + const Offset(-corner, 0), guidePaint);
+      canvas.drawLine(rect.bottomRight, rect.bottomRight + const Offset(0, -corner), guidePaint);
+    }
+
+    for (final det in detections) {
+      // Skip full-frame [0,0,1,1] box so close-up view stays clean
+      if (det.rect.width >= 0.98 && det.rect.height >= 0.98) continue;
+
+      final box = Rect.fromLTRB(
+        det.rect.left * size.width,
+        det.rect.top * size.height,
+        det.rect.right * size.width,
+        det.rect.bottom * size.height,
+      );
+      final color = det.isFresh
+          ? const Color(0xFF10B981)
+          : const Color(0xFFEF4444);
+
+      final paint = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.0;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(box, const Radius.circular(10)),
+        paint,
+      );
+
+      final textPainter = TextPainter(
+        text: TextSpan(
+          text: ' ${det.label} ${(det.confidence * 100).toStringAsFixed(0)}% ',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+
+      final labelTop = (box.top - textPainter.height - 6).clamp(8.0, size.height - 30);
+      final bgRect = Rect.fromLTWH(
+        box.left.clamp(8.0, size.width - textPainter.width - 12),
+        labelTop,
+        textPainter.width + 8,
+        textPainter.height + 4,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(bgRect, const Radius.circular(6)),
+        Paint()..color = color.withValues(alpha: 0.9),
+      );
+      textPainter.paint(canvas, Offset(bgRect.left + 4, bgRect.top + 2));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LiveOverlayPainter oldDelegate) {
+    return oldDelegate.detections != detections ||
+        oldDelegate.showCenterGuide != showCenterGuide;
+  }
+}

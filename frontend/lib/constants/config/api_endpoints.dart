@@ -11,6 +11,7 @@ class ApiEndpoints {
 
   // Fish Freshness Classification & Audit History
   static const String classify = '/api/v1/classify/';
+  static const String liveFrame = '/api/v1/classify/live-frame/';
   static const String history = '/api/v1/history/';
   static const String historyBulkDelete = '/api/v1/history/bulk/';
   static const String historyClearAll = '/api/v1/history/clear/';

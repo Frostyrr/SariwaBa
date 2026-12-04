@@ -1,0 +1,5 @@
+expected\predicted,eye,gill,unsupported,whole_tilapia
+eye,100,0,3,0
+gill,0,66,0,0
+unsupported,0,0,70,2
+whole_tilapia,16,1,3,28

@@ -87,6 +87,7 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'auth': os.getenv('THROTTLE_AUTH_RATE', '20/min'),
         'classify': os.getenv('THROTTLE_CLASSIFY_RATE', '60/min'),
+        'live_frame': os.getenv('THROTTLE_LIVE_FRAME_RATE', '120/min'),
     },
 
     'DEFAULT_SCHEMA_CLASS': (
